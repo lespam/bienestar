@@ -4,7 +4,7 @@
   import { iso } from '../../core/fechas';
   import { TarjetaReceta, idsDeRecetasConFoto } from '../comida';
   import { leerPaquete, marcarReto, retosHechos } from './datos';
-  import { mezclarPool, tarjetasDeRecetas, type Tarjeta } from './tarjetas';
+  import { mezclarPool, svgComoImagen, tarjetasDeRecetas, type Tarjeta } from './tarjetas';
 
   // El feed «Para ti»: tarjetas para deslizar sin fin. Cada vuelta mezcla lo que hay; al terminarla empieza otra.
   const PAGINA = 6;
@@ -86,10 +86,11 @@
       </article>
     {:else if t.tipo === 'gre'}
       <article class="pt-card" aria-label={'GRE Quant: ' + t.titulo}>
-        <span class="pt-tag t-gre">GRE Quant</span>
+        <span class="pt-tag t-gre">{t.etiqueta ?? 'GRE Quant'}</span>
         <h3>{t.titulo}</h3>
         <p class="pt-pregunta">{t.pregunta}</p>
         <details><summary>Ver respuesta</summary><p>{t.respuesta}</p></details>
+        {#if t.fuente}<p class="pt-meta">Fuente: {t.fuente}</p>{/if}
       </article>
     {:else if t.tipo === 'vocab'}
       <article class="pt-card" aria-label={'Vocabulario: ' + t.palabra}>
@@ -98,6 +99,17 @@
         <p>{t.significado}</p>
         {#if t.ejemplo}<p class="pt-pregunta">“{t.ejemplo}”</p>{/if}
         {#if t.nota}<p class="pt-nota">{t.nota}</p>{/if}
+        {#if t.fuente}<p class="pt-meta">Fuente: {t.fuente}</p>{/if}
+      </article>
+    {:else if t.tipo === 'infografia'}
+      <article class="pt-card" aria-label={'Infografía: ' + t.titulo}>
+        <span class="pt-tag t-texto">Infografía</span>
+        <h3>{t.titulo}</h3>
+        <img class="pt-svg" src={svgComoImagen(t.svg)} alt={t.alt} loading="lazy" />
+        {#if t.texto}<p>{t.texto}</p>{/if}
+        {#if t.fuente}<p class="pt-meta">Fuente: {t.fuente}</p>{/if}
+        {#if t.url}<a class="pt-link" href={t.url} target="_blank" rel="noopener">Abrir fuente<span class="sr-only"> (se abre en otra pestaña)</span></a>{/if}
+        {#if t.analogia}<p class="pt-nota">Analogía (mía, no de la lección): {t.analogia}</p>{/if}
       </article>
     {:else if t.tipo === 'outfit'}
       <article class="pt-card" aria-label={'Outfit: ' + t.titulo}>

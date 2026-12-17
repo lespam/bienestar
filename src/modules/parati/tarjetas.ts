@@ -2,20 +2,22 @@
 // llegan en un paquete importable (la parte `feed` del contenido personal); las recetas salen de tu Recetario.
 // La app no inventa contenido: si no hay paquete, solo hay recetas.
 
-export type TipoTarjeta = 'paper' | 'gre' | 'vocab' | 'outfit' | 'reto' | 'texto' | 'receta';
+export type TipoTarjeta = 'paper' | 'gre' | 'vocab' | 'outfit' | 'reto' | 'texto' | 'infografia' | 'receta';
 
 interface Base { id: string; tipo: TipoTarjeta }
 export interface Barra { t: string; pct: number; txt?: string }
 export interface TPaper extends Base { tipo: 'paper'; titulo: string; resumen: string; autores?: string; fuente?: string; url?: string; barras?: Barra[]; analogia?: string }
-export interface TGre extends Base { tipo: 'gre'; titulo: string; pregunta: string; respuesta: string }
-export interface TVocab extends Base { tipo: 'vocab'; palabra: string; significado: string; ejemplo?: string; nota?: string }
+export interface TGre extends Base { tipo: 'gre'; titulo: string; pregunta: string; respuesta: string; etiqueta?: string; fuente?: string }
+export interface TVocab extends Base { tipo: 'vocab'; palabra: string; significado: string; ejemplo?: string; nota?: string; fuente?: string }
 export interface TOutfit extends Base { tipo: 'outfit'; titulo: string; texto: string; nota?: string }
 /** Un empujón pequeño: un ejercicio de dos minutos o un pendiente de cinco. Se marca y listo; no se cuenta nada. */
 export interface TReto extends Base { tipo: 'reto'; etiqueta: 'Ejercicio' | 'Pendiente'; titulo: string; texto: string }
 /** Tarjeta libre (por ejemplo «Cazzu»): una etiqueta, un titular y un resumen, con enlace. Lo rumoreado se marca. */
 export interface TTexto extends Base { tipo: 'texto'; etiqueta: string; titulo: string; texto: string; url?: string; fuente?: string; rumor?: boolean; analogia?: string }
+/** Un dibujo simple (SVG en texto) con su descripción. Se muestra como imagen: no ejecuta nada. */
+export interface TInfografia extends Base { tipo: 'infografia'; titulo: string; svg: string; alt: string; texto?: string; fuente?: string; url?: string; analogia?: string }
 export interface TReceta extends Base { tipo: 'receta'; rid: string }
-export type Tarjeta = TPaper | TGre | TVocab | TOutfit | TReto | TTexto | TReceta;
+export type Tarjeta = TPaper | TGre | TVocab | TOutfit | TReto | TTexto | TInfografia | TReceta;
 
 const txt = (x: unknown, max = 600): string | undefined => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined);
 /** Solo enlaces web. */
@@ -24,6 +26,15 @@ export function enlaceWeb(u: unknown): string | undefined {
   if (!t) return undefined;
   try { const x = new URL(t); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : undefined; } catch { return undefined; }
 }
+
+/** Un SVG aceptable: empieza con <svg, no es enorme y no trae scripts, eventos ni enlaces externos. */
+export function svgSeguro(x: unknown): string | undefined {
+  const t = txt(x, 30000);
+  if (!t || !/^<svg[\s>]/i.test(t)) return undefined;
+  if (/<script|<foreignObject|\son\w+\s*=|javascript:|(?:href|src)\s*=\s*["']?\s*(?:https?:|\/\/|data:)|url\(\s*["']?\s*https?:/i.test(t)) return undefined;
+  return t;
+}
+export const svgComoImagen = (svg: string): string => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 
 /** Una tarjeta del paquete, revisada: lo que falta o viene mal se descarta (no se arregla ni se inventa). */
 export function validarTarjeta(raw: unknown): Tarjeta | null {
@@ -42,11 +53,11 @@ export function validarTarjeta(raw: unknown): Tarjeta | null {
     }
     case 'gre': {
       const pregunta = txt(r.pregunta), respuesta = txt(r.respuesta);
-      return pregunta && respuesta ? { id, tipo: 'gre', titulo: txt(r.titulo, 120) ?? 'GRE Quant', pregunta, respuesta } : null;
+      return pregunta && respuesta ? { id, tipo: 'gre', titulo: txt(r.titulo, 120) ?? 'GRE Quant', pregunta, respuesta, etiqueta: txt(r.etiqueta, 30), fuente: txt(r.fuente, 120) } : null;
     }
     case 'vocab': {
       const palabra = txt(r.palabra, 80), significado = txt(r.significado);
-      return palabra && significado ? { id, tipo: 'vocab', palabra, significado, ejemplo: txt(r.ejemplo), nota: txt(r.nota) } : null;
+      return palabra && significado ? { id, tipo: 'vocab', palabra, significado, ejemplo: txt(r.ejemplo), nota: txt(r.nota), fuente: txt(r.fuente, 120) } : null;
     }
     case 'outfit': {
       const titulo = txt(r.titulo, 120), texto = txt(r.texto);
@@ -59,6 +70,10 @@ export function validarTarjeta(raw: unknown): Tarjeta | null {
     case 'texto': {
       const etiqueta = txt(r.etiqueta, 30), titulo = txt(r.titulo, 200), texto = txt(r.texto);
       return etiqueta && titulo && texto ? { id, tipo: 'texto', etiqueta, titulo, texto, url: enlaceWeb(r.url), fuente: txt(r.fuente, 80), rumor: r.rumor === true, analogia: txt(r.analogia) } : null;
+    }
+    case 'infografia': {
+      const titulo = txt(r.titulo, 200), svg = svgSeguro(r.svg), alt = txt(r.alt, 400);
+      return titulo && svg && alt ? { id, tipo: 'infografia', titulo, svg, alt, texto: txt(r.texto), fuente: txt(r.fuente, 120), url: enlaceWeb(r.url), analogia: txt(r.analogia) } : null;
     }
     default:
       return null;

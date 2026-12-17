@@ -78,3 +78,22 @@ describe('retos hechos', () => {
     expect(await retosHechos('2026-12-18')).toEqual([]);
   });
 });
+
+describe('infografías y paquete EconGoat', () => {
+  it('acepta un svg simple y rechaza scripts, eventos y enlaces externos', async () => {
+    const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>';
+    expect(validarTarjeta({ id: 'i', tipo: 'infografia', titulo: 'T', svg: ok, alt: 'a' })).toMatchObject({ tipo: 'infografia' });
+    for (const mal of ['<svg><script>x</script></svg>', '<svg onload="x()"></svg>', '<svg><image href="https://x.com/a.png"/></svg>', '<div></div>'])
+      expect(validarTarjeta({ id: 'i', tipo: 'infografia', titulo: 'T', svg: mal, alt: 'a' })).toBeNull();
+    expect(validarTarjeta({ id: 'i', tipo: 'infografia', titulo: 'T', svg: ok })).toBeNull(); // sin texto alternativo
+  });
+  it('el paquete de la lección 1 pasa completo', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const { unzipSync, strFromU8 } = await import('fflate');
+    const ruta = '/mnt/project-files/app-bienestar/contenido-feed/econgoat-leccion1-feed.zip';
+    if (!existsSync(ruta)) return;
+    const j = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(ruta)))['contenido.json']));
+    const crudas = j.partes.feed.tarjetas as unknown[];
+    expect(tarjetasDePaquete(j.partes.feed).length).toBe(crudas.length);
+  });
+});

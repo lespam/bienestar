@@ -1542,3 +1542,4 @@ textarea { font: inherit; color: var(--fg); }
 .nv-cr-i small { color: var(--muted); }
 .nv-cr-n { justify-self: start; text-align: left; }
 .nv-cr-b { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pt-svg { width: 100%; height: auto; border-radius: 14px; background: #fff; display: block; }
