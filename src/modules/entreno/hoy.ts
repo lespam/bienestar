@@ -1,5 +1,5 @@
 import { contarFuncion } from '../../core/uso';
-import { ejerciciosEmpezados, llave } from './calculos';
+import { ejerciciosEmpezados, llave, lugarDe } from './calculos';
 import { cargarContexto } from './contexto';
 import { guardarAjuste, iniciarSesion, terminarSesion } from './datos';
 import { iso } from '../../core/fechas';
@@ -28,7 +28,7 @@ export async function resumenDeHoy(ahora = new Date()): Promise<ResumenHoy | nul
   return {
     letra: c.letra,
     ejercicios: todos.length,
-    enGym: todos.filter((e) => e.gym).length,
+    enGym: todos.filter((e) => lugarDe(e, c.hoy?.sesion.modo ?? c.aj.modo, c.dia) === 'gym').length,
     estado: c.hoy?.estado ?? 'nueva',
     empezados: ejerciciosEmpezados(c.grupos, new Set(serieDeHoy.map((s) => llave(s.clave, s.n)))),
     sesion: c.hoy?.sesion.id,
