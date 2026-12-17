@@ -259,6 +259,7 @@ export interface CopiaInterna { id?: number; fecha: number; motivo: string; dato
 export class BaseBienestar extends Dexie {
   ajustes!: Table<Ajuste, string>;
   contenido!: Table<ParteContenido, string>;
+  parati!: Table<Ajuste, string>;
   coleccion!: Table<ItemColeccion, number>;
   mensajes!: Table<MensajeDia, string>;
   copias!: Table<CopiaInterna, number>;
@@ -329,6 +330,8 @@ export class BaseBienestar extends Dexie {
     this.version(11).stores({ hogar: '++id', hogarDia: 'fecha' });
     // Versión 2: cuándo cambió cada cosa y cuándo fue la última vez que pasaste tus datos a otro aparato (continuidad).
     this.version(12).stores({ sync: 'k' });
+    // Para ti: lo que ya viste, hiciste o guardaste del feed.
+    this.version(13).stores({ parati: 'k' });
     vigilarCambios(this);
   }
 }

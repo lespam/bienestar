@@ -16,3 +16,6 @@ export { anotarComido, anotarHay, agregarFaltantes, quitarFaltantes, silenciarCo
 export { leerTextoHay } from './nevera';
 export { resumenHoyToca } from './hoytoca';
 export type { ResumenHoyToca } from './hoytoca';
+export { default as TarjetaReceta } from './TarjetaReceta.svelte';
+export { idsDeRecetasConFoto } from './datos';
+export { resumenComidaHoy } from './hoy';

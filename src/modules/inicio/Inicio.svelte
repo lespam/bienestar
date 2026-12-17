@@ -4,11 +4,12 @@
   import { avisos } from '../../core/aviso.svelte';
   import { plataforma } from '../../core/plataforma.svelte';
   import { DIA_MS, fechaLarga, iso, saludo } from '../../core/fechas';
-  import { prefs, tocaRespaldo, ahoraNoRespaldo, enlaceObsidian, hacerRespaldo, elegirContenido } from '../ajustes';
+  import { prefs, guardar, tocaRespaldo, ahoraNoRespaldo, enlaceObsidian, hacerRespaldo, elegirContenido } from '../ajustes';
   import { resumenDeHoy, empezarHoy, terminarHoy } from '../entreno';
   import { mensajeDelDia, metasDelTablero, resumenDePlan } from '../mente';
   import { resumenDeHogar } from '../hogar';
-  import { agregarFaltantes, quitarFaltantes, resumenHoyToca, silenciarCompra, type ResumenHoyToca } from '../comida';
+  import { agregarFaltantes, quitarFaltantes, resumenComidaHoy, resumenHoyToca, silenciarCompra, type ResumenHoyToca } from '../comida';
+  import { ParaTi } from '../parati';
   import { contarSugerencia } from '../../core/uso';
   import { entregarIcs } from '../../core/ics';
   import { AnfitrionIA, CuadroUnico } from '../ia';
@@ -26,6 +27,16 @@
   let plan = $state<{ dia: number; texto: string; finDeSemana: boolean } | null>(null);
   let casaHecha = $state(0);
   let toca = $state<ResumenHoyToca | null>(null);
+  let comidaHoy = $state<{ registrados: number; k: number | null }>({ registrados: 0, k: null });
+  // Solo para pruebas: `?hora=18` hace que Inicio actúe como si fueran las 6 de la tarde, y `?mas=1` abre «Más» de entrada.
+  const params = new URLSearchParams(location.search);
+  let masAbierto = $state(params.get('mas') === '1');
+  const horaPedida = Number(params.get('hora'));
+  const hora = Number.isFinite(horaPedida) && horaPedida > 0 ? horaPedida : hoy.getHours();
+  /** «Hoy» cambia con la hora: en la mañana, lo que toca; a media jornada, el siguiente paso de la rutina; en la tarde, ánimo e ideas. */
+  const momento = $derived<'manana' | 'media' | 'tarde'>(hora < 12 ? 'manana' : hora < 17 ? 'media' : 'tarde');
+  /** Una sesión abierta o ya guardada sigue siendo lo principal a cualquier hora; en la tarde, lo que falta por empezar cede su lugar. */
+  const hoyRutina = $derived(!!rutina && (momento !== 'tarde' || rutina.estado !== 'nueva'));
   onDestroy(() => { for (const u of Object.values(fotos)) URL.revokeObjectURL(u); });
 
   async function leer() {
@@ -36,6 +47,7 @@
     plan = await resumenDePlan(hoy);
     casaHecha = await resumenDeHogar(hoy);
     toca = await resumenHoyToca(iso(hoy));
+    comidaHoy = await resumenComidaHoy(iso(hoy));
     listo = true;
   }
   leer();
@@ -105,8 +117,8 @@
   {/if}
 
   {#if listo}
-    <section class="in-main" aria-label="Lo principal de hoy">
-      {#if rutina}
+    <section class="in-main" aria-label="Lo principal de hoy" data-momento={momento}>
+      {#if hoyRutina && rutina}
         {#if rutina.estado === 'abierta'}
           <div class="im-eye"><span>Sesión abierta</span></div>
           <h3>Rutina {rutina.letra}</h3>
@@ -123,8 +135,18 @@
           <h3>Rutina {rutina.letra}</h3>
           <p class="im-sub">{rutina.ejercicios} ejercicios · {rutina.enGym ? rutina.enGym + ' en el gym' : 'todos en casa'}</p>
           {#if rutina.mejor}<p class="feel"><Icono nombre="carita" /><span>Las últimas 3 veces terminaste sintiéndote mejor.</span></p>{/if}
+          {#if momento === 'media'}<p class="im-sub">Tu primera serie ya trae lo de la vez pasada: un toque la guarda.</p>{/if}
+          {#if momento === 'manana' && toca?.prep}<p class="im-sub">Después: {toca.prep.t}{toca.prep.m ? ' · unos ' + toca.prep.m + ' min' : ''}</p>{/if}
           <button class="start" onclick={empezar}>Empezar Rutina {rutina.letra}</button>
         {/if}
+      {:else if rutina}
+        <div class="im-eye"><span>Esta tarde</span></div>
+        {#if mensaje}<h3 class="im-quote">“{mensaje.texto}”</h3>{:else}<h3>Vas bien. Un paso a la vez.</h3>{/if}
+        {#if comidaHoy.registrados}
+          <p class="im-sub">{#if comidaHoy.k != null && !prefs.ocultarComida}Hasta ahora anotaste aprox. {comidaHoy.k} kcal. Lo que sigue lo decides tú.{:else}Ya anotaste {comidaHoy.registrados} {comidaHoy.registrados === 1 ? 'cosa' : 'cosas'} hoy.{/if}</p>
+          {#if comidaHoy.k != null}<button class="link-btn" aria-pressed={prefs.ocultarComida} onclick={() => guardar('ocultarComida', !prefs.ocultarComida)}>{prefs.ocultarComida ? 'Ver números' : 'Ocultar números'}</button>{/if}
+        {/if}
+        <button class="start" onclick={() => nav.abrir('nevera')}>Ideas con lo que hay en casa</button>
       {:else}
         <div class="im-eye"><span>Para empezar</span></div>
         <h3>Carga tu contenido personal</h3>
@@ -135,6 +157,18 @@
     </section>
   {/if}
 
+  {#if respaldo}
+    <!-- Hasta el primer respaldo y después solo una vez al mes: un aviso fijo todos los días deja de verse. -->
+    <section class="in-note" aria-label="Respaldo">
+      <b>{prefs.ultimoRespaldo == null ? 'Aún no tienes un respaldo' : 'Hace un mes de tu último respaldo'}</b>
+      <p>{plataforma.persistente === false ? 'Tu navegador todavía no asegura guardar tus datos. Un respaldo los protege, con tus fotos.' : 'Toma un minuto y protege tus datos y fotos.'}</p>
+      <div class="im-two"><button class="im-go" onclick={respaldar}>Hacer respaldo</button><button class="im-end" onclick={() => ahoraNoRespaldo()}>Ahora no</button></div>
+    </section>
+  {/if}
+
+  <button class="in-mas" aria-expanded={masAbierto} aria-controls="in-mas" onclick={() => (masAbierto = !masAbierto)}>{masAbierto ? 'Menos' : 'Más'}<span aria-hidden="true">{masAbierto ? ' ▴' : ' ▾'}</span><small>Lo demás de tu app</small></button>
+  {#if masAbierto}
+    <div id="in-mas" class="in-masc">
   {#if toca && (toca.prep || toca.ya.length)}
     <section class="cq" aria-labelledby="in-ht">
       <b id="in-ht">Hoy toca</b>
@@ -154,15 +188,6 @@
           </div>
         </div>
       {/each}
-    </section>
-  {/if}
-
-  {#if respaldo}
-    <!-- Hasta el primer respaldo y después solo una vez al mes: un aviso fijo todos los días deja de verse. -->
-    <section class="in-note" aria-label="Respaldo">
-      <b>{prefs.ultimoRespaldo == null ? 'Aún no tienes un respaldo' : 'Hace un mes de tu último respaldo'}</b>
-      <p>{plataforma.persistente === false ? 'Tu navegador todavía no asegura guardar tus datos. Un respaldo los protege, con tus fotos.' : 'Toma un minuto y protege tus datos y fotos.'}</p>
-      <div class="im-two"><button class="im-go" onclick={respaldar}>Hacer respaldo</button><button class="im-end" onclick={() => ahoraNoRespaldo()}>Ahora no</button></div>
     </section>
   {/if}
 
@@ -249,4 +274,8 @@
       <a href={enlaceObsidian(prefs.enlaces.ob)}><Icono nombre="obsidian" />Obsidian</a>
     </div>
   </section>
+    </div>
+  {/if}
+
+  {#if listo}<ParaTi />{/if}
 </div>

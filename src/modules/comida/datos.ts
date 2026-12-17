@@ -317,3 +317,7 @@ export async function guardarUsuales(d: DatosUsuales) {
   await db.comida.put({ k: 'usuales', v: limpio(d) });
   await registroNuevo();
 }
+
+// ---------- Para el feed «Para ti» ----------
+/** Los id de las recetas que tienen foto o ilustración. */
+export const idsDeRecetasConFoto = async (): Promise<string[]> => (await db.recetas.filter((r) => !!r.img).primaryKeys()) as string[];

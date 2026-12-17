@@ -22,7 +22,7 @@ export const GRUPOS: Grupo[] = [
   { id: 'mente', nombre: 'Mente y Alma', tablas: { metas: 'bloque', areas: 'bloque', semanas: 'bloque', mente: 'clave', mensajes: 'clave', coleccion: 'bloque' } },
   { id: 'hogar', nombre: 'Hogar', tablas: { hogar: 'bloque', hogarDia: 'bloque' } },
   { id: 'herramientas', nombre: 'Herramientas', tablas: { herramientas: 'clave' } },
-  { id: 'ajustes', nombre: 'Ajustes y contenido personal', tablas: { ajustes: 'clave', contenido: 'clave' } }
+  { id: 'ajustes', nombre: 'Ajustes y contenido personal', tablas: { ajustes: 'clave', contenido: 'clave', parati: 'clave' } }
 ];
 
 export const grupoPorId = (id: string): Grupo | undefined => GRUPOS.find((g) => g.id === id);

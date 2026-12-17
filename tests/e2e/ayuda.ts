@@ -34,7 +34,7 @@ export function vigilarConsola(page: Page): string[] {
 
 /** Pasa la bienvenida sin cargar contenido. */
 export async function saltarBienvenida(page: Page) {
-  await page.goto('/');
+  await page.goto('/?hora=10&mas=1');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Lo hago después' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toContainText('Les');
@@ -64,7 +64,7 @@ export async function revisarPantalla(page: Page) {
 
 /** Carga el contenido de prueba desde la bienvenida y llega a Inicio. */
 export async function entrarConContenido(page: Page) {
-  await page.goto('/');
+  await page.goto('/?hora=10&mas=1');
   await page.getByRole('button', { name: 'Continuar' }).click();
   const elegir = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Elegir archivo' }).click();
