@@ -31,7 +31,7 @@
       : 'Último respaldo: hace ' + diasEntre(prefs.ultimoRespaldo, Date.now()) + ' días'
   );
 
-  async function interruptor(k: 'ocultarComida' | 'ocultarEntreno' | 'recordarRespaldo') {
+  async function interruptor(k: 'ocultarComida' | 'ocultarEntreno' | 'recordarRespaldo' | 'verMente' | 'verPeriodo' | 'verHogar') {
     await guardar(k, !prefs[k]);
     avisos.mostrar('Guardado');
   }
@@ -99,6 +99,15 @@
       <Interruptor id="aj-train" encendido={prefs.ocultarEntreno} titulo="Entrenamiento" detalle="Oculta pesos y repeticiones de tus series." onchange={() => interruptor('ocultarEntreno')} />
     </div>
     <p class="tp-hint">La primera vez que abres la app, te pregunta esto. Cada pantalla tiene un botón «Mostrar» por si quieres verlos un momento.</p>
+  </section>
+
+  <section class="tp-sec"><h4>Qué ves en Inicio</h4>
+    <div class="group aj-g">
+      <Interruptor id="aj-mente" encendido={prefs.verMente} titulo="Mente" detalle="Tu colección y tu tablero de visión." onchange={() => interruptor('verMente')} />
+      <Interruptor id="aj-periodo" encendido={prefs.verPeriodo} titulo="Período" detalle="La pestaña de período dentro de Cuerpo." onchange={() => interruptor('verPeriodo')} />
+      <Interruptor id="aj-hogar" encendido={prefs.verHogar} titulo="Lista de Hogar" detalle="Con «¿Qué hago ahora?» no la necesitas: te dice una sola tarea." onchange={() => interruptor('verHogar')} />
+    </div>
+    <p class="tp-hint">Lo que apagas sigue guardado. Solo deja de ocupar espacio en tu pantalla.</p>
   </section>
 
   <section class="tp-sec"><h4 id="aj-pal">Colores</h4>

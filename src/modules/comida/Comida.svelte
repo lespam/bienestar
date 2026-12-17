@@ -8,8 +8,9 @@
   import { reducirFoto } from '../../core/imagen';
   import type { AlimentoEstimado } from '../ia';
   import { COMIDAS, DIAS_ATRAS, norm, recetaDeEstimados, registradoTxt, barra, partes, diaBreve, etiquetaDia, fechaDe, fmtN, fraseDia, kRango, macroLinea, porTxt, porcionDe, r1, recientes, sinRepetir, sumas, type Plato } from './calculos';
-  import { agregarAlimentos, alimentosDe, guardarAlimento, guardarReceta, leerPerfiles, flexibleDe, leerPrep, listarRecetas, menuDe, quitarAlimento, reponerDia, sembrarRecetas, ultimosRegistrados } from './datos';
+  import { agregarAlimentos, alimentosDe, aplicarSiempre, corregirSiempre, reponerSiempre, guardarAlimento, guardarReceta, leerPerfiles, flexibleDe, leerPrep, listarRecetas, menuDe, quitarAlimento, reponerDia, sembrarRecetas, ultimosRegistrados } from './datos';
   import { filaDeTanda } from './preparacion';
+  import SiempreHoja from './SiempreHoja.svelte';
   import { NOMBRE_LUGAR, fechasDeSemana, indexar, llave, nombreDia } from './semana';
   import { eleccion, reiniciarVista, vista } from './estado.svelte';
 
@@ -40,6 +41,8 @@
   let tanda = 0;
   async function cargar() {
     const mia = ++tanda, f = fecha, previo = fechaDe(off - 1);
+    // Tu desayuno de siempre se cuenta solo, una vez, el día de hoy
+    if (off === 0) await aplicarSiempre(f, new Date().getHours());
     const [hoy, ayer, menu, prep, flex] = await Promise.all([alimentosDe(f), alimentosDe(previo), menuDe([f]), leerPrep(), flexibleDe(fechaDe(0))]);
     if (mia === tanda) { items = hoy; anterior = ayer; plan = menu; tandas = prep; flexHoy = !!flex; }
   }
@@ -302,6 +305,14 @@
     avisos.deshacer(a.n + ' pasó a ' + COMIDAS[c].toLowerCase(), () => restaurar(f, antes));
   }
   const ref = $derived(perfil);
+
+  // ---------- Mi desayuno de siempre ----------
+  const haySiempre = $derived(items.some((a) => a.siempre));
+  async function hoyFueOtro() {
+    const f = fecha, quitado = await corregirSiempre(f);
+    await cargar();
+    avisos.deshacer('Listo, ese desayuno fue otro', async () => { await reponerSiempre(f, quitado); await cargar(); });
+  }
 </script>
 
 <div class="screen">
@@ -392,8 +403,12 @@
         {:else}
           <p class="meal-empty">Aún no registras nada aquí.</p>
         {/each}
+        {#if mi === 0 && haySiempre}
+          <p class="meal-empty">Es tu desayuno de siempre; cuenta solo.</p>
+        {/if}
         <div class="meal-acts">
           <button class="add" onclick={() => abrirAgregar(mi as 0 | 1 | 2 | 3)}>+ Agregar</button>
+          {#if mi === 0 && haySiempre}<button class="add" onclick={hoyFueOtro}>Hoy fue otro</button>{/if}
           {#if lista.length}
             <button class="add" aria-label={'Copiar ' + nombre + ' a otro día'} onclick={() => abrirCopiar(mi as 0 | 1 | 2 | 3)}>Copiar a otro día</button>
           {:else if off > -DIAS_ATRAS && anterior.some((x) => x.comida === mi)}
@@ -412,6 +427,7 @@
       <button onclick={() => nav.abrir('menu')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>Menú</button>
       <button onclick={() => nav.abrir('recetas')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" /></svg>Recetario</button>
       <button onclick={() => nav.abrir('perfiles')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.1a5 5 0 0 1 5 4.9" /></svg>Perfiles</button>
+      <button onclick={() => nav.abrirHoja('fd-siempre')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 11h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 12h1.5a2.5 2.5 0 0 1 0 5H17M8 4v3M12 4v3" /></svg>Mi desayuno</button>
       <button onclick={() => nav.abrir('tips')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" /></svg>Tips</button>
     </div>
   </section>
@@ -540,6 +556,10 @@
       {/each}
     </div>
   </Hoja>
+{/if}
+
+{#if nav.hojaAbierta('fd-siempre')}
+  <SiempreHoja alGuardar={cargar} />
 {/if}
 
 {#if nav.hojaAbierta('fd-copy')}

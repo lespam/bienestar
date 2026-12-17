@@ -1,11 +1,13 @@
 <script lang="ts">
   import { nav } from '../../core/nav.svelte';
+  import { prefs } from '../ajustes';
   import Medidas from './Medidas.svelte';
   import Fotos from './Fotos.svelte';
   import Periodo from './Periodo.svelte';
 
   type Parte = 'med' | 'fot' | 'per';
-  const PESTAÑAS: [Parte, string][] = [['med', 'Medidas'], ['fot', 'Fotos'], ['per', 'Período']];
+  const TODAS: [Parte, string][] = [['med', 'Medidas'], ['fot', 'Fotos'], ['per', 'Período']];
+  const PESTAÑAS = $derived(TODAS.filter(([k]) => k !== 'per' || prefs.verPeriodo));
   let parte = $state<Parte>('med');
 </script>
 

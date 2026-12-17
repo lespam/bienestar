@@ -8,7 +8,7 @@
   import { resumenDeHoy, empezarHoy, terminarHoy } from '../entreno';
   import { mensajeDelDia, metasDelTablero, resumenDePlan } from '../mente';
   import { resumenDeHogar } from '../hogar';
-  import { agregarFaltantes, quitarFaltantes, resumenComidaHoy, resumenHoyToca, silenciarCompra, type ResumenHoyToca } from '../comida';
+  import { agregarFaltantes, corregirSiempre, quitarFaltantes, reponerSiempre, resumenComidaHoy, resumenHoyToca, silenciarCompra, type ResumenHoyToca } from '../comida';
   import { ParaTi } from '../parati';
   import { contarSugerencia } from '../../core/uso';
   import { entregarIcs } from '../../core/ics';
@@ -27,7 +27,7 @@
   let plan = $state<{ dia: number; texto: string; finDeSemana: boolean } | null>(null);
   let casaHecha = $state(0);
   let toca = $state<ResumenHoyToca | null>(null);
-  let comidaHoy = $state<{ registrados: number; k: number | null }>({ registrados: 0, k: null });
+  let comidaHoy = $state<{ registrados: number; k: number | null; siempre: boolean }>({ registrados: 0, k: null, siempre: false });
   // Solo para pruebas: `?hora=18` hace que Inicio actúe como si fueran las 6 de la tarde, y `?mas=1` abre «Más» de entrada.
   const params = new URLSearchParams(location.search);
   let masAbierto = $state(params.get('mas') === '1');
@@ -47,7 +47,7 @@
     plan = await resumenDePlan(hoy);
     casaHecha = await resumenDeHogar(hoy);
     toca = await resumenHoyToca(iso(hoy));
-    comidaHoy = await resumenComidaHoy(iso(hoy));
+    comidaHoy = await resumenComidaHoy(iso(hoy), hora);
     listo = true;
   }
   leer();
@@ -97,6 +97,12 @@
     const r = await entregarIcs('ya-toca-' + art.replace(/\s+/g, '-'), [{ id: 'ya-toca-' + art.replace(/\s+/g, '-') + '-' + iso(hoy), titulo: 'Comprar ' + n.toLowerCase(), fecha: iso(new Date(+hoy + DIA_MS)), nota: texto }]);
     if (r === 'descargado') avisos.mostrar('Descargué el recordatorio. Ábrelo para ponerlo en tu calendario.');
   }
+  // «Mi desayuno de siempre» cuenta solo; si hoy fue otro, un toque lo quita (con Deshacer).
+  async function hoyFueOtro() {
+    const f = iso(hoy), quitado = await corregirSiempre(f);
+    comidaHoy = await resumenComidaHoy(f);
+    avisos.deshacer('Listo, hoy desayunaste otra cosa', async () => { await reponerSiempre(f, quitado); comidaHoy = await resumenComidaHoy(f); });
+  }
   const tono = (id?: number) => 't' + (((id ?? 0) % 3) + 1);
 </script>
 
@@ -144,6 +150,7 @@
         {#if mensaje}<h3 class="im-quote">“{mensaje.texto}”</h3>{:else}<h3>Vas bien. Un paso a la vez.</h3>{/if}
         {#if comidaHoy.registrados}
           <p class="im-sub">{#if comidaHoy.k != null && !prefs.ocultarComida}Hasta ahora anotaste aprox. {comidaHoy.k} kcal. Lo que sigue lo decides tú.{:else}Ya anotaste {comidaHoy.registrados} {comidaHoy.registrados === 1 ? 'cosa' : 'cosas'} hoy.{/if}</p>
+          {#if comidaHoy.siempre}<p class="im-sub">Tu desayuno de siempre cuenta solo.</p><button class="link-btn" onclick={hoyFueOtro}>Hoy fue otro</button>{/if}
           {#if comidaHoy.k != null}<button class="link-btn" aria-pressed={prefs.ocultarComida} onclick={() => guardar('ocultarComida', !prefs.ocultarComida)}>{prefs.ocultarComida ? 'Ver números' : 'Ocultar números'}</button>{/if}
         {/if}
         <button class="start" onclick={() => nav.abrir('nevera')}>Ideas con lo que hay en casa</button>
@@ -205,12 +212,13 @@
     <div class="group">
       <button class="in-row" onclick={() => nav.irTab('rutina')}><span class="in-ic"><Icono nombre="rutina" /></span><span><b>Rutina</b><small>Tu semana y tus récords</small></span><i aria-hidden="true">›</i></button>
       <button class="in-row" onclick={() => nav.irTab('comida')}><span class="in-ic"><Icono nombre="comida" /></span><span><b>Comida</b><small>Aún no hay menú para esta semana</small></span><i aria-hidden="true">›</i></button>
-      <button class="in-row" onclick={() => nav.abrir('cuerpo')}><span class="in-ic"><Icono nombre="cuerpo" /></span><span><b>Cuerpo</b><small>Medidas, fotos y período</small></span><i aria-hidden="true">›</i></button>
+      <button class="in-row" onclick={() => nav.abrir('cuerpo')}><span class="in-ic"><Icono nombre="cuerpo" /></span><span><b>Cuerpo</b><small>{prefs.verPeriodo ? 'Medidas, fotos y período' : 'Medidas y fotos'}</small></span><i aria-hidden="true">›</i></button>
       <button class="in-row" onclick={() => nav.abrir('nevera')}><span class="in-ic"><Icono nombre="comida" /></span><span><b>Con lo que tengo</b><small>Un plan con lo que hay en casa</small></span><i aria-hidden="true">›</i></button>
       <button class="in-row" onclick={() => nav.abrir('patrones')}><span class="in-ic"><Icono nombre="patrones" /></span><span><b>Patrones</b><small>Cuándo tienes días flexibles</small></span><i aria-hidden="true">›</i></button>
     </div>
   </section>
 
+  {#if prefs.verMente}
   <section class="in-area mn" aria-labelledby="in-a2">
     <div class="in-ah"><h3 id="in-a2">Mente</h3><span>Tu colección y tus metas</span></div>
     <div class="group">
@@ -229,6 +237,8 @@
       <button class="in-row" onclick={() => nav.abrir('mente')}><span class="in-ic"><Icono nombre="coleccion" /></span><span><b>Colección</b><small>Frases, imágenes, videos y canciones</small></span><i aria-hidden="true">›</i></button>
     </div>
   </section>
+
+  {/if}
 
   <section class="in-area al" aria-labelledby="in-a3">
     <div class="in-ah"><h3 id="in-a3">Alma</h3><span>Tu semana</span></div>
@@ -251,9 +261,12 @@
   </section>
 
   <section class="in-area ho" aria-labelledby="in-a4">
-    <div class="in-ah"><h3 id="in-a4">Hogar</h3><span>Lo que cabe hoy</span></div>
+    <div class="in-ah"><h3 id="in-a4">Hogar</h3><span>Una cosa a la vez</span></div>
     <div class="group">
-      <button class="in-row" onclick={() => nav.abrir('hogar')}><span class="in-ic"><Icono nombre="casa" /></span><span><b>Tareas de la casa</b><small>{casaHecha ? 'Hoy hiciste ' + casaHecha + (casaHecha === 1 ? ' cosa' : ' cosas') : 'Según tu tiempo y tu energía'}</small></span><i aria-hidden="true">›</i></button>
+      <button class="in-row" onclick={() => nav.abrir('hogar', { rapido: 1 })}><span class="in-ic"><Icono nombre="casa" /></span><span><b>¿Qué hago ahora?</b><small>{casaHecha ? 'Hoy hiciste ' + casaHecha + (casaHecha === 1 ? ' cosa' : ' cosas') : 'Una tarea que cabe hoy'}</small></span><i aria-hidden="true">›</i></button>
+      {#if prefs.verHogar}
+        <button class="in-row" onclick={() => nav.abrir('hogar')}><span class="in-ic"><Icono nombre="casa" /></span><span><b>Tareas de la casa</b><small>Según tu tiempo y tu energía</small></span><i aria-hidden="true">›</i></button>
+      {/if}
     </div>
   </section>
 

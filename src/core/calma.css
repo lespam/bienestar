@@ -1528,3 +1528,17 @@ textarea { font: inherit; color: var(--fg); }
 .pt-det ul, .pt-det ol { margin: 0; padding-left: 20px; }
 .pt-fin { height: 1px; }
 .pt-vacio .ghost { width: 100%; }
+
+/* Mi desayuno de siempre */
+.sp-fila { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 0 0 10px; }
+.sp-fila legend { padding: 0 6px; color: var(--muted); font-size: 13px; }
+.sp-num { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sp-num .man { margin: 0; }
+
+/* Con lo que tengo: lo que ya sabes */
+.nv-gh { margin: 10px 0 4px; font-size: 14px; color: var(--muted); }
+.nv-cr { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nv-cr-i { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 4px; }
+.nv-cr-i small { color: var(--muted); }
+.nv-cr-n { justify-self: start; text-align: left; }
+.nv-cr-b { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

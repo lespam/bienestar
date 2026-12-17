@@ -19,3 +19,4 @@ export type { ResumenHoyToca } from './hoytoca';
 export { default as TarjetaReceta } from './TarjetaReceta.svelte';
 export { idsDeRecetasConFoto } from './datos';
 export { resumenComidaHoy } from './hoy';
+export { corregirSiempre, reponerSiempre } from './datos';

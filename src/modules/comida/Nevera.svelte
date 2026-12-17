@@ -11,8 +11,10 @@
   import { fechaDe, type UsoReceta } from './calculos';
   import { orden } from './estado.svelte';
   import { hayReferenciaPorComida } from './macros';
-  import { agregarFaltantes, guardarHay, leerFijos, leerHay, leerPerfiles, listarRecetas, menuDe, perfilInicial, ponerVariosEnMenu, quitarFaltantes, reponerMenu, sembrarRecetas, usoDeRecetas } from './datos';
+  import { agregarFaltantes, alternarConocida, guardarHay, guardarNotaJeff, leerConocidas, leerNotasJeff, leerFijos, leerHay, leerPerfiles, listarRecetas, menuDe, perfilInicial, ponerVariosEnMenu, quitarFaltantes, reponerMenu, sembrarRecetas, usoDeRecetas } from './datos';
   import type { Fijo } from './fijos';
+  import { cruzar, type Coincide } from './conlotengo';
+  import { exclusionesDe } from './seguro';
   import { DIAS_VIGENTE, leerTextoHay, mezclarHay, resumenHay, vigente } from './nevera';
   import { llave, nombreDia, numeroDia, indexar } from './semana';
   import type { EntradaSugerir, Hay } from './sugerir';
@@ -25,11 +27,13 @@
   let uso = $state<Record<string, UsoReceta>>({});
   let fijos = $state<Fijo[]>([]);
   let hay = $state<Hay[]>([]);
+  let conocidas = $state<string[]>([]);
+  let notasJeff = $state<Record<string, string>>({});
   let listo = $state(false);
   (async () => {
     await sembrarRecetas();
     let g;
-    [recetas, perfiles, uso, fijos, g] = await Promise.all([listarRecetas(), leerPerfiles(), usoDeRecetas(), leerFijos(), leerHay()]);
+    [recetas, perfiles, uso, fijos, g, conocidas, notasJeff] = await Promise.all([listarRecetas(), leerPerfiles(), usoDeRecetas(), leerFijos(), leerHay(), leerConocidas(), leerNotasJeff()]);
     hay = vigente(g, hoy);
     listo = true;
   })();
@@ -109,6 +113,24 @@
     avisos.deshacer('Vacié la lista', () => poner(antes));
   }
   function marcarPronto(i: number) { poner(hay.map((h, j) => (j === i ? { ...h, urgente: !h.urgente } : h))); }
+
+  // ---------- 2b. Lo que puedes hacer con eso: primero lo que ya sabes ----------
+  const cruce = $derived(cruzar(recetas, hay, new Set(conocidas), exclusionesDe(perfiles), perfiles.jeff.gustos));
+  const grupos = $derived<{ titulo: string; lista: Coincide[] }[]>([{ titulo: 'Las que ya sabes', lista: cruce.sabidas }, { titulo: 'Para probar', lista: cruce.nuevas }]);
+  async function ponerSabida(c: Coincide) {
+    const ahora = await alternarConocida(c.r.id);
+    conocidas = await leerConocidas();
+    avisos.mostrar(ahora ? 'Anoté que ya sabes «' + c.r.n + '»' : 'Ya no está entre las que sabes');
+  }
+  let notaDe = $state<string | null>(null);
+  let notaTxt = $state('');
+  function abrirNota(c: Coincide) { notaDe = c.r.id; notaTxt = notasJeff[c.r.id] ?? ''; }
+  async function guardarNota() {
+    if (notaDe == null) return;
+    await guardarNotaJeff(notaDe, notaTxt);
+    notasJeff = await leerNotasJeff();
+    notaDe = null;
+  }
 
   // ---------- 3. Armar el plan (por reglas) ----------
   let dias = $state(3);
@@ -197,6 +219,36 @@
       <p class="seg-help">{listo ? 'Aún no hay nada. Escribe o fotografía lo que tienes.' : 'Cargando…'}</p>
     {/if}
   </section>
+
+  {#if hay.length && (cruce.sabidas.length || cruce.nuevas.length)}
+    <section aria-labelledby="nv-cruce-t" class="nv-cruce">
+      <h3 id="nv-cruce-t" class="pat-sub">Lo que puedes hacer con eso</h3>
+      <p class="seg-help">Tus recetas que usan lo que hay. Primero las que ya sabes. Nada entra a tu menú hasta que tú lo decidas.</p>
+      {#each grupos as g (g.titulo)}
+        {#if g.lista.length}
+          <h4 class="nv-gh">{g.titulo}</h4>
+          <ul class="nv-cr">
+            {#each g.lista as c (c.r.id)}
+              <li class="nv-cr-i">
+                <button class="link-btn nv-cr-n" onclick={() => nav.abrir('receta', { id: c.r.id })}><b>{c.r.n}</b></button>
+                <small>{c.falta.length ? 'Tienes ' + c.tengo.length + ' de ' + (c.tengo.length + c.falta.length) + '. Falta: ' + c.falta.join(', ').toLowerCase() : 'Tienes todo lo que lleva.'}{c.pronto ? ' · usa algo que conviene gastar pronto' : ''}</small>
+                {#if c.jeffGusta.length}<small>A Jeff le gusta: {c.jeffGusta.join(', ').toLowerCase()}</small>{/if}
+                {#if notasJeff[c.r.id]}<small>Nota sobre Jeff: {notasJeff[c.r.id]}</small>{/if}
+                <div class="nv-cr-b">
+                  <button class="add" aria-pressed={conocidas.includes(c.r.id)} aria-label={'Ya la sé: ' + c.r.n} onclick={() => ponerSabida(c)}>{conocidas.includes(c.r.id) ? 'Ya la sé ✓' : 'Ya la sé'}</button>
+                  <button class="link-btn" aria-label={'Nota sobre Jeff: ' + c.r.n} onclick={() => abrirNota(c)}>{notasJeff[c.r.id] ? 'Cambiar la nota de Jeff' : 'Nota sobre Jeff'}</button>
+                </div>
+                {#if notaDe === c.r.id}
+                  <div class="man"><label for="nv-nj">¿Qué dice Jeff de esta?</label><input id="nv-nj" type="text" maxlength="160" autocomplete="off" placeholder="Ej. le gusta con más queso" bind:value={notaTxt} /></div>
+                  <button class="ghost" onclick={guardarNota}>Guardar nota</button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/each}
+    </section>
+  {/if}
 
   <section class="cq" aria-label="Armar el plan">
     <b id="nv-dias-t">¿Para cuántos días?</b>

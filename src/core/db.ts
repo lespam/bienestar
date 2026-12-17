@@ -216,6 +216,8 @@ export interface Alimento {
   g: number;
   /** La receta de la que salió, si salió de una. */
   receta?: string;
+  /** Puesto solo por tu «desayuno de siempre». Con un toque se corrige. */
+  siempre?: true;
 }
 /** Comida: un lugar del menú. `lugar`: d Desayuno, c Comida, n Cena, a Colación AM, p Colación PM. */
 export type LugarMenu = 'd' | 'c' | 'n' | 'a' | 'p';
