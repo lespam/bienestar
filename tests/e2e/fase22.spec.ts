@@ -109,3 +109,20 @@ test('Mente, período y la lista de Hogar vienen ocultos; «¿Qué hago ahora?»
   await expect(page.getByRole('tab', { name: 'Período' })).toBeVisible();
   expect(errores).toEqual([]);
 });
+
+test('Tarde: una tarea corta para moverte, con Hecho y Otra', async ({ page }) => {
+  const errores = vigilarConsola(page);
+  await entrarConContenido(page);
+  await page.goto('/?hora=18');
+  const m = page.getByTestId('movimiento');
+  await expect(m).toContainText('Para moverte un rato');
+  const antes = await m.locator('p').first().innerText();
+  await m.getByRole('button', { name: 'Otra' }).click();
+  await expect(m.locator('p').first()).not.toHaveText(antes);
+  await m.getByRole('button', { name: 'Hecho' }).click();
+  await expect(m.getByText('Listo, tu cuerpo lo agradece.')).toBeVisible();
+  await expect(m.getByRole('button', { name: 'Otra' })).toHaveCount(0);
+  await expect(page.getByText(/falta|debes|culpa|te pasaste/i)).toHaveCount(0);
+  await revisarPantalla(page);
+  expect(errores).toEqual([]);
+});

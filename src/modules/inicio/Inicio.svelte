@@ -15,6 +15,7 @@
   import { AnfitrionIA, CuadroUnico } from '../ia';
   import type { Meta } from '../../core/db';
   import { onDestroy } from 'svelte';
+  import { MOVIMIENTOS, hechoMovimiento, leerMovimiento, otraMovimiento, type MovimientoHoy } from './movimiento';
 
   // Inicio solo lee: Entreno, Mente y Ajustes por su puerta (plan, punto 1).
   const hoy = new Date();
@@ -26,6 +27,7 @@
   let fotos = $state<Record<number, string>>({});
   let plan = $state<{ dia: number; texto: string; finDeSemana: boolean } | null>(null);
   let casaHecha = $state(0);
+  let mov = $state<MovimientoHoy | null>(null);
   let toca = $state<ResumenHoyToca | null>(null);
   let comidaHoy = $state<{ registrados: number; k: number | null; siempre: boolean }>({ registrados: 0, k: null, siempre: false });
   // Solo para pruebas: `?hora=18` hace que Inicio actúe como si fueran las 6 de la tarde, y `?mas=1` abre «Más» de entrada.
@@ -48,9 +50,12 @@
     casaHecha = await resumenDeHogar(hoy);
     toca = await resumenHoyToca(iso(hoy));
     comidaHoy = await resumenComidaHoy(iso(hoy), hora);
+    mov = await leerMovimiento(iso(hoy));
     listo = true;
   }
   leer();
+  async function otraMov() { mov = await otraMovimiento(iso(hoy)); }
+  async function hechoMov() { mov = await hechoMovimiento(iso(hoy), !mov?.hecho); }
 
   const respaldo = $derived(tocaRespaldo(prefs));
 
@@ -152,6 +157,13 @@
           <p class="im-sub">{#if comidaHoy.k != null && !prefs.ocultarComida}Hasta ahora anotaste aprox. {comidaHoy.k} kcal. Lo que sigue lo decides tú.{:else}Ya anotaste {comidaHoy.registrados} {comidaHoy.registrados === 1 ? 'cosa' : 'cosas'} hoy.{/if}</p>
           {#if comidaHoy.siempre}<p class="im-sub">Tu desayuno de siempre cuenta solo.</p><button class="link-btn" onclick={hoyFueOtro}>Hoy fue otro</button>{/if}
           {#if comidaHoy.k != null}<button class="link-btn" aria-pressed={prefs.ocultarComida} onclick={() => guardar('ocultarComida', !prefs.ocultarComida)}>{prefs.ocultarComida ? 'Ver números' : 'Ocultar números'}</button>{/if}
+        {/if}
+        {#if mov}
+          <div class="in-mov" data-testid="movimiento">
+            <p class="im-sub"><b>Para moverte un rato:</b> {MOVIMIENTOS[mov.i].t}, unos {MOVIMIENTOS[mov.i].min} min.</p>
+            {#if mov.hecho}<p class="im-sub">Listo, tu cuerpo lo agradece.</p>{/if}
+            <div class="im-two"><button class="ghost" aria-pressed={mov.hecho} onclick={hechoMov}>{mov.hecho ? 'Hecho ✓' : 'Hecho'}</button>{#if !mov.hecho}<button class="link-btn" onclick={otraMov}>Otra</button>{/if}</div>
+          </div>
         {/if}
         <button class="start" onclick={() => nav.abrir('nevera')}>Ideas con lo que hay en casa</button>
       {:else}
