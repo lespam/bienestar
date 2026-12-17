@@ -84,5 +84,9 @@ export const FRASES_MIAS: { texto: string; tema: string }[] = [
   {
     "texto": "Con cariño y con ganas, como se hacen las cosas bien.",
     "tema": "Raíces"
+  },
+  {
+    "texto": "Al menos una vez en la vida quiero usar bikini y tomar agua en lugar de comerlos.",
+    "tema": "Constancia"
   }
 ];

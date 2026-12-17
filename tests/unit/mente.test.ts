@@ -92,3 +92,17 @@ describe('Colección', () => {
     expect(await db.mensajes.count()).toBe(1);
   });
 });
+
+describe('antojo', () => {
+  it('trae tu frase y una lista vacía; lo que escribes se guarda y nada se inventa', async () => {
+    const { leerAntojo, guardarAntojo, FRASE_ANTOJO } = await import('../../src/modules/mente/antojo');
+    const a = await leerAntojo();
+    expect(a.frase).toBe(FRASE_ANTOJO);
+    expect(a.ayuda).toEqual([]);
+    await guardarAntojo({ frase: '', ayuda: [' Tomar agua ', '', 'Caminar'] });
+    expect(await leerAntojo()).toEqual({ frase: FRASE_ANTOJO, ayuda: ['Tomar agua', 'Caminar'] });
+  });
+  it('tu frase está en la Colección', async () => {
+    expect((await listarColeccion()).some((x) => x.texto.startsWith('Al menos una vez en la vida quiero usar bikini'))).toBe(true);
+  });
+});
