@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armarPlan, columnas, conSaltados, dondeQuedaste, historialDe, llave, mejorMarca, ordenDeGrupos, pasoActual, pasosDeGrupo, resumenPR, textoSeries } from '../../src/modules/entreno/calculos';
+import { armarPlan, columnas, diaVacio, esMixta, lugarDe, conSaltados, dondeQuedaste, historialDe, llave, mejorMarca, ordenDeGrupos, pasoActual, pasosDeGrupo, resumenPR, textoSeries } from '../../src/modules/entreno/calculos';
 import type { Ejercicio, Grupo } from '../../src/modules/entreno/programa';
 import type { Serie, Sesion } from '../../src/core/db';
 
@@ -23,6 +23,61 @@ describe('plan por modo', () => {
     expect(p[1].mover).toBe('Subes a casa');
   });
   it('sin ejercicios de gym no separa', () => { expect(armarPlan([g1, g3], 'mixto', 'gym')).toHaveLength(1); });
+});
+
+describe('«Hoy: gym / casa» por ejercicio y «Viaje al gym»', () => {
+  const casa = ej('a1'), maquina = ej('a2', { gym: true });
+  const sup: Grupo = { tipo: 'superserie', ejercicios: [casa, maquina] };
+  const suelto: Grupo = { tipo: 'suelto', ejercicios: [ej('c')] };
+  const chop: Grupo = { tipo: 'suelto', ejercicios: [ej('chop', { gym: true })] };
+
+  it('sin elegir nada, el lugar sale del modo', () => {
+    expect(lugarDe(maquina, 'mixto')).toBe('gym');
+    expect(lugarDe(maquina, 'libro')).toBe('gym');
+    expect(lugarDe(maquina, 'casa')).toBe('casa');
+    expect(lugarDe(casa, 'mixto')).toBe('casa');
+  });
+  it('lo que elegiste hoy manda sobre el modo, y un ejercicio de casa nunca va al gym', () => {
+    const dia = { ...diaVacio(), lugares: { a2: 'casa' as const, a1: 'gym' as const } };
+    expect(lugarDe(maquina, 'mixto', dia)).toBe('casa');
+    expect(lugarDe(casa, 'mixto', dia)).toBe('casa');
+    expect(lugarDe(maquina, 'casa', { ...diaVacio(), lugares: { a2: 'gym' } })).toBe('gym');
+  });
+  it('si mandas todo a casa, no hay viaje al gym y queda un solo bloque', () => {
+    const dia = { ...diaVacio(), lugares: { a2: 'casa' as const, chop: 'casa' as const } };
+    const p = armarPlan([sup, suelto, chop], 'mixto', 'gym', dia);
+    expect(p).toHaveLength(1);
+    expect(p[0].lugar).toBeUndefined();
+  });
+  it('en «Solo casa», un ejercicio que mandas al gym arma el viaje', () => {
+    const dia = { ...diaVacio(), lugares: { chop: 'gym' as const } };
+    const p = armarPlan([sup, suelto, chop], 'casa', 'gym', dia);
+    expect(p.map((x) => x.lugar)).toEqual(['gym', 'casa']);
+    expect(p[0].grupos).toEqual([chop]);
+    expect(p[1].grupos).toEqual([sup, suelto]);
+    expect(p[1].mover).toBe('Subes a casa');
+  });
+  it('una superserie mixta viaja junta al gym, a menos que la partas', () => {
+    expect(esMixta(sup, 'mixto')).toBe(true);
+    expect(esMixta(sup, 'casa')).toBe(false);
+    const junta = armarPlan([sup, suelto], 'mixto', 'gym', diaVacio());
+    expect(junta[0].grupos).toEqual([sup]);
+    const partida = armarPlan([sup, suelto], 'mixto', 'gym', { ...diaVacio(), partir: ['a1'] });
+    expect(partida.map((x) => x.lugar)).toEqual(['gym', 'casa']);
+    expect(partida[0].grupos).toEqual([{ tipo: 'suelto', ejercicios: [maquina] }]);
+    expect(partida[1].grupos).toEqual([{ tipo: 'suelto', ejercicios: [casa] }, suelto]);
+    expect(ordenDeGrupos(partida).flatMap((g) => g.ejercicios.map((e) => e.clave))).toEqual(['a2', 'a1', 'c']);
+  });
+  it('partir no hace nada si la superserie ya queda en un solo lugar, y «Orden libro» nunca la mueve', () => {
+    const dia = { ...diaVacio(), partir: ['a1'], lugares: { a2: 'casa' as const } };
+    expect(armarPlan([sup], 'mixto', 'gym', dia)).toHaveLength(1);
+    expect(armarPlan([sup, suelto], 'libro', 'gym', { ...diaVacio(), partir: ['a1'] })[0].grupos).toEqual([sup, suelto]);
+  });
+  it('con «Empiezo en casa», el viaje al gym va al final', () => {
+    const p = armarPlan([sup, suelto], 'mixto', 'casa', { ...diaVacio(), partir: ['a1'] });
+    expect(p.map((x) => x.lugar)).toEqual(['casa', 'gym']);
+    expect(p[1].mover).toBe('Bajas al gym');
+  });
 });
 
 describe('pasos', () => {

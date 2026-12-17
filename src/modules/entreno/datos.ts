@@ -1,7 +1,7 @@
 import { db, type Descanso, type FichaPropia, type Serie, type Sesion, type Sustituto } from '../../core/db';
 import { iso } from '../../core/fechas';
 import { prefs, registroNuevo } from '../ajustes';
-import type { Modo, SesionConSeries } from './calculos';
+import { diaVacio, type DiaLugares, type Lugar, type Modo, type SesionConSeries } from './calculos';
 import { DIAS_INICIALES } from './semana';
 import type { Letra } from './programa';
 
@@ -137,8 +137,50 @@ export async function ponerSaltado(sesion: number, clave: string, saltado: boole
   else await db.entreno.delete(claveSaltados(sesion));
 }
 
+// ---------- Dónde haces hoy cada ejercicio de gym ----------
+// Se guarda por fecha, junto a los ajustes de Entreno: vale para ese día, sea que la sesión ya empezó o no.
+const claveDia = (fecha: string) => 'lugares:' + fecha;
+export async function leerDia(fecha: string): Promise<DiaLugares> {
+  const v = (await db.entreno.get(claveDia(fecha)))?.v as Partial<DiaLugares> | undefined;
+  const d = diaVacio();
+  if (v && typeof v.lugares === 'object' && v.lugares) for (const [k, l] of Object.entries(v.lugares)) if (l === 'gym' || l === 'casa') d.lugares[k] = l;
+  if (v && Array.isArray(v.partir)) d.partir = v.partir.filter((x): x is string => typeof x === 'string');
+  return d;
+}
+async function guardarDia(fecha: string, d: DiaLugares) {
+  if (!Object.keys(d.lugares).length && !d.partir.length) await db.entreno.delete(claveDia(fecha));
+  else await db.entreno.put({ k: claveDia(fecha), v: { lugares: { ...d.lugares }, partir: [...d.partir] } });
+}
+/** «Hoy este ejercicio lo hago en el gym / en casa». Devuelve lo que quedó para ese día. */
+export async function ponerLugar(fecha: string, clave: string, lugar: Lugar): Promise<DiaLugares> {
+  const d = await leerDia(fecha);
+  d.lugares[clave] = lugar;
+  await guardarDia(fecha, d);
+  return d;
+}
+/** Parte una superserie (por su primer ejercicio) para que cada ejercicio vaya a su lugar, o la junta otra vez. */
+export async function ponerPartir(fecha: string, claveGrupo: string, partir: boolean): Promise<DiaLugares> {
+  const d = await leerDia(fecha);
+  d.partir = partir ? [...new Set([...d.partir, claveGrupo])] : d.partir.filter((x) => x !== claveGrupo);
+  await guardarDia(fecha, d);
+  return d;
+}
+
+// ---------- «¿Dejamos A2 para otra vez?» ----------
+// Una sola pregunta al terminar, sobre lo que saltaste. No cuenta como nada pendiente: solo se recuerda con calma la próxima vez.
+export type RespuestaOtraVez = 'si' | 'ahora';
+const claveOtraVez = (sesion: number) => 'otravez:' + sesion;
+export async function otraVezDe(sesion: number): Promise<RespuestaOtraVez | null> {
+  const v = (await db.entreno.get(claveOtraVez(sesion)))?.v;
+  return v === 'si' || v === 'ahora' ? v : null;
+}
+export async function responderOtraVez(sesion: number, r: RespuestaOtraVez | null) {
+  if (r) await db.entreno.put({ k: claveOtraVez(sesion), v: r });
+  else await db.entreno.delete(claveOtraVez(sesion));
+}
+
 // ---------- Borrar una sesión ----------
-export interface SesionBorrada { sesion: Sesion; series: Serie[]; descansos: Descanso[]; saltados: string[] }
+export interface SesionBorrada { sesion: Sesion; series: Serie[]; descansos: Descanso[]; saltados: string[]; otraVez?: RespuestaOtraVez }
 /** Quita la sesión con sus series, descansos y ejercicios saltados. Devuelve lo que quitó, para Deshacer. */
 export async function borrarSesion(id: number): Promise<SesionBorrada | null> {
   return db.transaction('rw', [db.sesiones, db.series, db.descansos, db.entreno], async () => {
@@ -147,11 +189,13 @@ export async function borrarSesion(id: number): Promise<SesionBorrada | null> {
     const series = await db.series.where('sesion').equals(id).toArray();
     const descansos = await db.descansos.where('sesion').equals(id).toArray();
     const saltados = await saltadosDe(id);
+    const otraVez = (await otraVezDe(id)) ?? undefined;
     await db.series.where('sesion').equals(id).delete();
     await db.descansos.where('sesion').equals(id).delete();
     await db.entreno.delete(claveSaltados(id));
+    await db.entreno.delete(claveOtraVez(id));
     await db.sesiones.delete(id);
-    return { sesion, series, descansos, saltados };
+    return { sesion, series, descansos, saltados, ...(otraVez ? { otraVez } : {}) };
   });
 }
 export async function reponerSesion(b: SesionBorrada) {
@@ -160,6 +204,7 @@ export async function reponerSesion(b: SesionBorrada) {
     await db.series.bulkPut(b.series);
     await db.descansos.bulkPut(b.descansos);
     if (b.saltados.length) await db.entreno.put({ k: claveSaltados(b.sesion.id!), v: b.saltados });
+    if (b.otraVez) await db.entreno.put({ k: claveOtraVez(b.sesion.id!), v: b.otraVez });
   });
 }
 

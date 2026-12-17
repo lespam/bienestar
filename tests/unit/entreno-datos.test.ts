@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import Dexie from 'dexie';
 import { BaseBienestar, usarBase, db } from '../../src/core/db';
 import { copiaAntesDeActualizar, ultimaCopia, volverACopia } from '../../src/core/respaldo';
-import { borrarSesion, reponerSesion, borrarCardio, borrarSerie, cardiosRecientes, guardarAjuste, guardarCardio, leerAjustes, ponerSaltado, saltadosDe, calentadosDe, guardarSerie, iniciarSesion, marcarVarios, reabrirSesion, registrarDescanso, segundosDeDescanso, sesionAbierta, sesionesConSeries, terminarSesion } from '../../src/modules/entreno/datos';
+import { borrarSesion, leerDia, otraVezDe, ponerLugar, ponerPartir, reponerSesion, responderOtraVez, borrarCardio, borrarSerie, cardiosRecientes, guardarAjuste, guardarCardio, leerAjustes, ponerSaltado, saltadosDe, calentadosDe, guardarSerie, iniciarSesion, marcarVarios, reabrirSesion, registrarDescanso, segundosDeDescanso, sesionAbierta, sesionesConSeries, terminarSesion } from '../../src/modules/entreno/datos';
 import { cargarPrefs } from '../../src/modules/ajustes';
 
 let n = 0;
@@ -125,5 +125,44 @@ describe('cardio, saltados y rutina elegida', () => {
     expect((await leerAjustes()).elegida).toEqual({ letra: 'B', fecha: '2026-10-11' });
     await guardarAjuste('elegida', null);
     expect((await leerAjustes()).elegida).toBeNull();
+  });
+});
+
+describe('dónde haces hoy cada ejercicio de gym', () => {
+  it('se guarda por fecha, se puede cambiar y se limpia al deshacer todo', async () => {
+    expect(await leerDia('2026-12-16')).toEqual({ lugares: {}, partir: [] });
+    await ponerLugar('2026-12-16', 'chop', 'casa');
+    await ponerLugar('2026-12-16', 'lat', 'gym');
+    await ponerLugar('2026-12-16', 'chop', 'gym');
+    expect(await ponerPartir('2026-12-16', 'a1', true)).toEqual({ lugares: { chop: 'gym', lat: 'gym' }, partir: ['a1'] });
+    await ponerPartir('2026-12-16', 'a1', true);
+    expect((await leerDia('2026-12-16')).partir).toEqual(['a1']);
+    expect(await leerDia('2026-12-17')).toEqual({ lugares: {}, partir: [] });
+    await ponerPartir('2026-12-16', 'a1', false);
+    expect((await leerDia('2026-12-16')).partir).toEqual([]);
+  });
+  it('ignora datos raros guardados', async () => {
+    await db.entreno.put({ k: 'lugares:2026-12-18', v: { lugares: { chop: 'sótano', lat: 'casa' }, partir: ['a1', 7] } });
+    expect(await leerDia('2026-12-18')).toEqual({ lugares: { lat: 'casa' }, partir: ['a1'] });
+  });
+});
+
+describe('«¿Dejamos A2 para otra vez?»', () => {
+  it('se responde una vez, no cambia la sesión y viaja con ella al borrarla y deshacer', async () => {
+    const a = await iniciarSesion('A', 'mixto', 'gym', new Date(2026, 9, 5, 18, 0));
+    await guardarSerie(a.id!, 'a1', 0, { peso: 0, reps: 20 });
+    await ponerSaltado(a.id!, 'a2', true);
+    await terminarSesion(a.id!);
+    expect(await otraVezDe(a.id!)).toBeNull();
+    await responderOtraVez(a.id!, 'si');
+    expect(await otraVezDe(a.id!)).toBe('si');
+    expect((await sesionesConSeries())[0].series).toHaveLength(1);
+    const quitada = await borrarSesion(a.id!);
+    expect(quitada?.otraVez).toBe('si');
+    expect(await otraVezDe(a.id!)).toBeNull();
+    await reponerSesion(quitada!);
+    expect(await otraVezDe(a.id!)).toBe('si');
+    await responderOtraVez(a.id!, null);
+    expect(await otraVezDe(a.id!)).toBeNull();
   });
 });

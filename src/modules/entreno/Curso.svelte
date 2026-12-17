@@ -5,12 +5,14 @@
   import { avisos } from '../../core/aviso.svelte';
   import { mantenerEncendida } from '../../core/pantalla';
   import { prefs } from '../ajustes';
-  import { columnas, conSaltados, llave, pasosDeGrupo, pasoActual, reloj, textoSeries, ordenDeGrupos, armarPlan } from './calculos';
+  import { armarPlan, claveDeGrupo, columnas, conSaltados, esMixta, llave, lugarDe, ordenDeGrupos, pasoActual, pasosDeGrupo, reloj, textoSeries, type Lugar, type Modo } from './calculos';
   import { cargarContexto, datosDeEjercicio, type Contexto } from './contexto';
-  import { borrarSerie, guardarSerie, guardarSustituto, ponerNota, ponerSaltado, quitarSustituto, saltadosDe, terminarSesion } from './datos';
+  import { borrarSerie, guardarSerie, guardarSustituto, leerDia, ponerLugar, ponerNota, ponerPartir, ponerSaltado, quitarSustituto, saltadosDe, terminarSesion } from './datos';
   import { borrador, limpiarBorrador, llaveBorrador } from './borrador.svelte';
   import { gruposDeRutina, type CampoReg, type Ejercicio, type Grupo, type Letra } from './programa';
   import type { Serie } from '../../core/db';
+  import LugarHoy from './LugarHoy.svelte';
+  import PartirSuper from './PartirSuper.svelte';
   import SustitutoHoja from './SustitutoHoja.svelte';
 
   /** Una sesión que ya terminó y se abre para agregar o corregir series. No se reabre: sigue terminada. */
@@ -26,7 +28,11 @@
   let temporizador: ReturnType<typeof setTimeout> | undefined;
 
   const sesion = $derived(c?.hoy?.sesion);
-  const grupos = $derived<Grupo[]>(c && sesion ? ordenDeGrupos(armarPlan(c.grupos, sesion.modo, sesion.primero)) : []);
+  const modoS = $derived<Modo>(sesion?.modo ?? 'mixto');
+  const plan = $derived(c && sesion ? armarPlan(c.grupos, sesion.modo, sesion.primero, c.dia) : []);
+  const grupos = $derived<Grupo[]>(ordenDeGrupos(plan));
+  /** El bloque de cada grupo: «Viaje al gym» o «En casa» cuando el día se reparte en dos lugares. */
+  const lugarDeGrupo = $derived(plan.flatMap((p) => p.grupos.map(() => p.lugar)));
   /** Lo que ya no hay que hacer: las series guardadas y las de los ejercicios que saltaste. */
   const hechas = $derived(conSaltados(Object.keys(series), grupos, saltados));
   const oculto = $derived(prefs.ocultarEntreno);
@@ -45,14 +51,14 @@
       const r = x?.todas.find((t) => t.sesion.id === revisar)?.sesion;
       if (!x || !r || r.abierta || !r.rutina) { nav.cerrar(); return; }
       const letra = r.rutina as Letra;
-      x = { ...x, hoy: { sesion: r, estado: 'hecha' }, letra, grupos: gruposDeRutina(x.p, letra) };
+      x = { ...x, hoy: { sesion: r, estado: 'hecha' }, letra, grupos: gruposDeRutina(x.p, letra), dia: await leerDia(r.fecha) };
     } else if (!x?.hoy || x.hoy.estado !== 'abierta') { nav.cerrar(); return; }
     c = x;
     nota = x.hoy!.sesion.nota;
     const propias = x.todas.find((t) => t.sesion.id === x.hoy!.sesion.id)?.series ?? [];
     series = Object.fromEntries(propias.map((s) => [llave(s.clave, s.n), s]));
     saltados = await saltadosDe(x.hoy!.sesion.id!);
-    const ord = ordenDeGrupos(armarPlan(x.grupos, x.hoy!.sesion.modo, x.hoy!.sesion.primero));
+    const ord = ordenDeGrupos(armarPlan(x.grupos, x.hoy!.sesion.modo, x.hoy!.sesion.primero, x.dia));
     const sig = pasoActual(ord, conSaltados(Object.keys(series), ord, saltados));
     mostrado = sig ? sig.g : Math.max(0, ord.length - 1);
   }
@@ -66,8 +72,39 @@
   const paso = $derived(indice >= 0 ? pasos[indice] : null);
   const ultimoGrupo = $derived(mostrado >= grupos.length - 1);
 
-  const nombreSust = (e: Ejercicio) => (sesion?.modo === 'casa' && e.gym ? c?.sustitutos[e.clave]?.nombre : undefined);
-  const falta = (e: Ejercicio) => sesion?.modo === 'casa' && e.gym && !c?.sustitutos[e.clave];
+  /** Dónde haces hoy este ejercicio. En casa, un ejercicio de gym se cambia por tu equivalente del índice del libro. */
+  const lugar = (e: Ejercicio) => lugarDe(e, modoS, c?.dia);
+  const nombreSust = (e: Ejercicio) => (e.gym && lugar(e) === 'casa' ? c?.sustitutos[e.clave]?.nombre : undefined);
+  const falta = (e: Ejercicio) => e.gym && lugar(e) === 'casa' && !c?.sustitutos[e.clave];
+  const viaje = $derived(lugarDeGrupo[mostrado]);
+
+  /** La superserie del libro a la que pertenece el grupo que ves, si hoy sus ejercicios van a lugares distintos. */
+  const partible = $derived.by(() => {
+    if (!grupo || !c || modoS === 'libro') return undefined;
+    const origen = c.grupos.find((g) => g.tipo === 'superserie' && g.ejercicios.some((x) => x.clave === grupo.ejercicios[0].clave));
+    return origen && esMixta(origen, modoS, c.dia) ? origen : undefined;
+  });
+  /** Los otros ejercicios de la superserie que todavía tienen series por hacer. */
+  const otrosPendientes = $derived(grupo && grupo.tipo === 'superserie' && paso
+    ? grupo.ejercicios.filter((x, i) => i !== paso.e && !saltados.includes(x.clave) && pasos.some((p) => p.e === i && !hechas.has(llave(x.clave, p.s))))
+    : []);
+
+  /** Después de mover algo del plan, sigue en el primer grupo que todavía tiene series por hacer. */
+  function recolocar() {
+    const sig = pasoActual(grupos, hechas);
+    mostrado = sig ? sig.g : Math.max(0, grupos.length - 1);
+  }
+  async function cambiarLugar(e: Ejercicio, nuevo: Lugar) {
+    if (!c || !sesion || lugar(e) === nuevo) return;
+    c.dia = await ponerLugar(sesion.fecha, e.clave, nuevo);
+    recolocar();
+    if (nuevo === 'casa' && !c.sustitutos[e.clave]) { editando = e; nav.abrirHoja('sust'); }
+  }
+  async function cambiarPartir(g: Grupo, partir: boolean) {
+    if (!c || !sesion) return;
+    c.dia = await ponerPartir(sesion.fecha, claveDeGrupo(g), partir);
+    recolocar();
+  }
   const titulo = $derived(!grupo ? '' : grupo.tipo === 'superserie' ? (grupo.etiqueta ?? '').split(' · ')[0] : 'Series normales');
   const ronda = $derived.by(() => {
     if (!grupo) return '';
@@ -114,6 +151,8 @@
 
   const previa = (e: Ejercicio) => datosDeEjercicio(c!, e, nombreSust(e));
   const valorPrevio = (e: Ejercicio, n: number, campo: CampoReg) => previa(e).ultima?.series.find((s) => s.n === n)?.v[campo] ?? null;
+  /** Lo que se ve en una serie sin tocar: lo de la última vez, que es lo que se guarda con un toque. */
+  const sugerido = (e: Ejercicio, n: number, campo: CampoReg) => (oculto ? '' : String(valorPrevio(e, n, campo) ?? ''));
 
   /** `base` son los valores ya guardados de una serie que se está corrigiendo: lo que no tocaste se queda como estaba. */
   function leerCampos(e: Ejercicio, n: number, base?: Serie['v']): Serie['v'] {
@@ -159,6 +198,17 @@
     await ponerSaltado(sesion.id!, e.clave, true);
     saltados = [...saltados, e.clave];
     avisos.deshacer('Ejercicio saltado', () => incluir(e));
+  }
+  /** «Hoy solo A1»: los otros ejercicios de la superserie se saltan y se sigue con el siguiente bloque. */
+  async function soloEste() {
+    if (!sesion || !grupo || !paso) return;
+    const actual = grupo.ejercicios[paso.e], otros = otrosPendientes.map((x) => x.clave), id = sesion.id!;
+    for (const k of otros) await ponerSaltado(id, k, true);
+    saltados = [...saltados, ...otros];
+    avisos.deshacer('Hoy solo ' + (actual.codigo || actual.nombre), async () => {
+      for (const k of otros) await ponerSaltado(id, k, false);
+      saltados = saltados.filter((k) => !otros.includes(k));
+    });
   }
   async function incluir(e: Ejercicio) {
     if (!sesion) return;
@@ -227,6 +277,7 @@
         {#each etiquetasGrupos as t, gi (gi)}<button role="tab" class:on={gi === mostrado} aria-selected={gi === mostrado} onclick={() => (mostrado = gi)}>{t}</button>{/each}
       </div>
     {/if}
+    {#if viaje}<div class="place {viaje}"><Icono nombre={viaje === 'casa' ? 'casa' : 'rutina'} />{viaje === 'gym' ? 'Viaje al gym' : 'En casa'}</div>{/if}
     <div class="ss-head">
       <div>
         <h2 tabindex="-1">{titulo}</h2>
@@ -235,6 +286,12 @@
       <div class="dots" aria-hidden="true">{#each pasos.keys() as i (i)}<i class:on={indice < 0 || i < indice} class:cur={i === indice}></i>{/each}</div>
     </div>
     <p class="rule">{regla}</p>
+    {#if revisar == null && partible}
+      <PartirSuper grupo={partible} modo={modoS} dia={c.dia} alCambiar={(partir) => cambiarPartir(partible, partir)} />
+    {/if}
+    {#if revisar == null && paso && otrosPendientes.length}
+      <button class="ghost" onclick={soloEste}>Hacer solo {grupo.ejercicios[paso.e].codigo || grupo.ejercicios[paso.e].nombre} y seguir</button>
+    {/if}
 
     <div class="cards">
       {#each grupo.ejercicios as e, ei (e.clave)}
@@ -254,6 +311,9 @@
             <span>{e.series} × {e.rango}{sust ? ' · en lugar de ' + e.nombre : ''}</span>
             <button onclick={() => nav.abrir('ficha', { clave: e.clave })}>Ver ficha</button>
           </div>
+          {#if e.gym && !saltado && revisar == null}
+            <LugarHoy nombre={e.nombre} lugar={lugar(e)} alCambiar={(l) => cambiarLugar(e, l)} />
+          {/if}
           {#if saltado && !algunaHecha}
             <div class="rec">Hoy no haces este ejercicio. No pasa nada.</div>
             <button class="ghost" onclick={() => incluir(e)}>Incluirlo de nuevo</button>
@@ -281,7 +341,7 @@
                         {#if hecha}
                           <input type="number" inputmode="decimal" aria-label={`Serie ${n + 1} ${col.texto}`} value={series[k].v[col.campo] ?? ''} onchange={(ev) => { borrador.v[clave] = ev.currentTarget.value; editarGuardada(e, n); }} />
                         {:else}
-                          <input type="number" inputmode="decimal" aria-label={`Serie ${n + 1} ${col.texto}`} placeholder={oculto ? '' : String(valorPrevio(e, n, col.campo) ?? '')} bind:value={() => borrador.v[clave] ?? '', (x) => (borrador.v[clave] = String(x ?? ''))} />
+                          <input type="number" inputmode="decimal" aria-label={`Serie ${n + 1} ${col.texto}`} bind:value={() => borrador.v[clave] ?? sugerido(e, n, col.campo), (x) => (borrador.v[clave] = String(x ?? ''))} />
                         {/if}
                         <span class="diff" class:up={d.sube}>{d.t}</span>
                       </td>
@@ -290,6 +350,7 @@
                 {/each}
               </tbody>
             </table>
+            {#if ahoraEj && pr.ultima}<p class="seg-help">Un toque guarda esta serie igual que la vez pasada. Cambia solo lo que fue distinto.</p>{/if}
             {#if pendiente}<button class="ghost" onclick={() => saltar(e)}>Saltar este ejercicio</button>{/if}
           {/if}
         </div>

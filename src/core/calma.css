@@ -144,6 +144,17 @@ h4 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-t
 .place.gym { color: var(--sky); } .place.gym svg { stroke: var(--sky); }
 .move { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .move::before, .move::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+.lugar { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.lugar button { border: 1px solid var(--line); background: none; border-radius: 99px; padding: 6px 16px; min-height: 44px; min-width: 64px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.lugar button.on { border-color: var(--accent); background: var(--accent); color: var(--ink); }
+.lugares { display: grid; gap: 10px; }
+.lugares .fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.lugares .fila b { font-size: 14px; }
+.partir { display: grid; gap: 8px; }
+.partir button { width: 100%; border: 1px solid var(--line); background: none; border-radius: 99px; padding: 10px 16px; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--fg); }
+.place small { margin-left: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.otra-vez { display: grid; gap: 10px; border-radius: 20px; background: var(--panel); padding: 16px; }
+.otra-vez h4 { margin: 0; }
 .chip { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; border-radius: 99px; padding: 1px 8px; background: rgba(169,200,240,.14); color: var(--sky); vertical-align: 1px; }
 .ex.sub { margin: 6px; border: 1.5px dashed var(--line); border-radius: 14px; }
 .ex.sub .nm { color: var(--muted); }

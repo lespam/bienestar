@@ -1,5 +1,4 @@
 import type { CampoReg, Ejercicio, Grupo, Letra } from './programa';
-import { tieneGym } from './programa';
 import type { Serie, Sesion } from '../../core/db';
 
 // Todo lo que se puede calcular se calcula aquí y no se guarda (plan, punto 3a):
@@ -7,14 +6,43 @@ import type { Serie, Sesion } from '../../core/db';
 
 // ---------- Plan del día ----------
 export type Modo = 'mixto' | 'casa' | 'libro';
-export interface Parte { lugar?: 'casa' | 'gym'; mover?: string; grupos: Grupo[] }
+export type Lugar = 'gym' | 'casa';
+export interface Parte { lugar?: Lugar; mover?: string; grupos: Grupo[] }
 
-/** Cómo se ordena la sesión según el modo (plan de Rutina). Las superseries nunca se parten por lugar. */
-export function armarPlan(grupos: Grupo[], modo: Modo, primero: 'gym' | 'casa'): Parte[] {
-  if (modo !== 'mixto' || !grupos.some(tieneGym)) return [{ grupos }];
-  const partes = { casa: grupos.filter((g) => !tieneGym(g)), gym: grupos.filter(tieneGym) };
-  const orden = primero === 'gym' ? (['gym', 'casa'] as const) : (['casa', 'gym'] as const);
-  return orden.map((lugar, i) => ({ lugar, mover: i === 1 ? (lugar === 'gym' ? 'Bajas al gym' : 'Subes a casa') : undefined, grupos: partes[lugar] }));
+/** Lo que elegiste para un día: dónde haces hoy cada ejercicio de gym y qué superseries partes. Vale solo para ese día. */
+export interface DiaLugares { lugares: Record<string, Lugar>; partir: string[] }
+export const diaVacio = (): DiaLugares => ({ lugares: {}, partir: [] });
+
+/** Dónde haces hoy un ejercicio. Los de casa siempre en casa; los de gym, donde elegiste; si no elegiste, según el modo. */
+export function lugarDe(e: Pick<Ejercicio, 'clave' | 'gym'>, modo: Modo, dia?: DiaLugares): Lugar {
+  if (!e.gym) return 'casa';
+  return dia?.lugares[e.clave] ?? (modo === 'casa' ? 'casa' : 'gym');
+}
+/** Una superserie se identifica por su primer ejercicio. */
+export const claveDeGrupo = (g: Grupo) => g.ejercicios[0].clave;
+/** Una superserie cuyos ejercicios hoy van a lugares distintos. */
+export const esMixta = (g: Grupo, modo: Modo, dia?: DiaLugares) => g.tipo === 'superserie' && new Set(g.ejercicios.map((e) => lugarDe(e, modo, dia))).size > 1;
+export const estaPartida = (g: Grupo, dia?: DiaLugares) => !!dia?.partir.includes(claveDeGrupo(g));
+
+/**
+ * Cómo se ordena la sesión. «Orden libro» no cambia nada. Con «Casa + gym» (o si mandaste un ejercicio al gym) hay dos bloques:
+ * el viaje al gym y lo de casa. Una superserie con ejercicios en lugares distintos viaja junta al gym,
+ * salvo que la partas: entonces cada ejercicio se va a su lugar y se hace con series normales.
+ */
+export function armarPlan(grupos: Grupo[], modo: Modo, primero: Lugar, dia?: DiaLugares): Parte[] {
+  if (modo === 'libro') return [{ grupos }];
+  const gym: Grupo[] = [], casa: Grupo[] = [];
+  for (const g of grupos) {
+    const lugares = g.ejercicios.map((e) => lugarDe(e, modo, dia));
+    if (lugares.every((l) => l === 'casa')) casa.push(g);
+    else if (lugares.every((l) => l === 'gym')) gym.push(g);
+    else if (g.tipo === 'superserie' && !estaPartida(g, dia)) gym.push(g);
+    else g.ejercicios.forEach((e, i) => (lugares[i] === 'gym' ? gym : casa).push({ tipo: 'suelto', ejercicios: [e] }));
+  }
+  if (!gym.length) return [{ grupos }];
+  const partes = { casa, gym };
+  const orden = (primero === 'gym' ? ['gym', 'casa'] : ['casa', 'gym']) as Lugar[];
+  return orden.filter((l) => partes[l].length).map((lugar, i) => ({ lugar, mover: i === 1 ? (lugar === 'gym' ? 'Bajas al gym' : 'Subes a casa') : undefined, grupos: partes[lugar] }));
 }
 export const ordenDeGrupos = (partes: Parte[]) => partes.flatMap((p) => p.grupos);
 

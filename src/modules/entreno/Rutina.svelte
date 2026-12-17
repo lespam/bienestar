@@ -5,15 +5,17 @@
   import { avisos } from '../../core/aviso.svelte';
   import { fechaLarga, iso, saludo } from '../../core/fechas';
   import { prefs } from '../ajustes';
-  import { dondeQuedaste, ejerciciosEmpezados, textoSeries, type Modo } from './calculos';
+  import { claveDeGrupo, dondeQuedaste, ejerciciosEmpezados, esMixta, lugarDe, nombreCorto, textoSeries, type Lugar, type Modo } from './calculos';
   import { cargarContexto, datosDeEjercicio, planDe, type Contexto } from './contexto';
-  import { agregarTip, cambiarModoSesion, guardarAjuste, guardarSustituto, iniciarSesion, quitarSustituto, terminarSesion, type Cuando } from './datos';
+  import { agregarTip, cambiarModoSesion, guardarAjuste, guardarSustituto, iniciarSesion, ponerLugar, ponerPartir, quitarSustituto, terminarSesion, type Cuando } from './datos';
   import { fechaCorta3, lineaCuando, rutinasDelPrograma } from './semana';
   import { tieneGym, type Ejercicio, type Grupo, type Letra } from './programa';
   import { AnfitrionIA, iaLista, pedirIA, resumenSemanal, tipsDeEjercicios } from '../ia';
   import { sesionesParaResumen } from './resumen';
   import Animacion from './Animacion.svelte';
   import Rico from './Rico.svelte';
+  import LugarHoy from './LugarHoy.svelte';
+  import PartirSuper from './PartirSuper.svelte';
   import SustitutoHoja from './SustitutoHoja.svelte';
   import VistaPrevia from './VistaPrevia.svelte';
   import TiraSesion from './TiraSesion.svelte';
@@ -61,6 +63,20 @@
   const hechas = $derived(c?.hoy ? new Set(c.todas.find((x) => x.sesion.id === c!.hoy!.sesion.id)?.series.map((s) => s.clave + '#' + s.n)) : new Set<string>());
   const empezados = $derived(c ? ejerciciosEmpezados(c.grupos, hechas) : 0);
   const partes = $derived(c ? planDe(c, modo, primero) : []);
+  /** Los ejercicios de máquina de esta rutina: cada uno se elige «Hoy: gym / casa». */
+  const deMaquina = $derived(todos.filter((e) => e.gym));
+  /** Superseries con un ejercicio de gym y otro de casa: se pueden partir. «Orden libro» no las mueve. */
+  const supersMixtas = $derived(c && modo !== 'libro' ? c.grupos.filter((g) => esMixta(g, modo, c!.dia)) : []);
+  const fechaDelPlan = () => c?.hoy?.sesion.fecha ?? iso(hoy);
+  async function cambiarLugar(e: Ejercicio, lugar: Lugar) {
+    if (!c || lugarDe(e, modo, c.dia) === lugar) return;
+    c.dia = await ponerLugar(fechaDelPlan(), e.clave, lugar);
+    if (lugar === 'casa' && !c.sustitutos[e.clave]) elegirSust(e);
+  }
+  async function cambiarPartir(g: Grupo, partir: boolean) {
+    if (!c) return;
+    c.dia = await ponerPartir(fechaDelPlan(), claveDeGrupo(g), partir);
+  }
 
   async function elegirModo(m: Modo) {
     if (!c) return;
@@ -206,10 +222,13 @@
   </div>
 {/snippet}
 
-{#snippet bloque(g: Grupo, sub: boolean, chip: boolean)}
+{#snippet bloque(g: Grupo)}
   <div class="group">
     {#if g.etiqueta}<span class="tag">{g.etiqueta}</span>{/if}
-    {#each g.ejercicios as e (e.clave)}{@render fila(e, sub && e.gym, chip)}{/each}
+    {#each g.ejercicios as e (e.clave)}
+      {@const enCasa = e.gym && lugarDe(e, modo, c!.dia) === 'casa'}
+      {@render fila(e, enCasa, modo === 'libro' && e.gym && !enCasa)}
+    {/each}
   </div>
 {/snippet}
 
@@ -290,13 +309,23 @@
           <button class:on={primero === 'casa'} aria-pressed={primero === 'casa'} onclick={() => elegirPrimero('casa')}>Casa</button>
         </div>
       {/if}
+      {#if hayGym}
+        <div class="lugares">
+          <span class="sh-lbl">Lo de máquina, hoy</span>
+          {#each deMaquina as e (e.clave)}
+            <div class="fila"><b>{e.codigo ? e.codigo + ' · ' : ''}{nombreCorto(e.nombre)}</b><LugarHoy nombre={e.nombre} lugar={lugarDe(e, modo, c.dia)} alCambiar={(l) => cambiarLugar(e, l)} /></div>
+          {/each}
+          <p class="seg-help">En casa haces tu equivalente del índice del libro; lo eliges una sola vez y queda guardado.</p>
+          {#each supersMixtas as g (claveDeGrupo(g))}<PartirSuper grupo={g} {modo} dia={c.dia} alCambiar={(partir) => cambiarPartir(g, partir)} />{/each}
+        </div>
+      {/if}
       <div class="plan-list">
         {#each partes as parte, k (k)}
           {#if parte.lugar}
             {#if parte.mover}<div class="move">{parte.mover}</div>{/if}
-            <div class="place {parte.lugar}"><Icono nombre={parte.lugar === 'casa' ? 'casa' : 'rutina'} />{parte.lugar === 'casa' ? 'En casa' : 'Gym del edificio'}</div>
+            <div class="place {parte.lugar}"><Icono nombre={parte.lugar === 'casa' ? 'casa' : 'rutina'} />{parte.lugar === 'casa' ? 'En casa' : 'Viaje al gym'}{#if parte.lugar === 'gym'}<small>Gym del edificio</small>{/if}</div>
           {/if}
-          {#each parte.grupos as g, gi (gi)}{@render bloque(g, modo === 'casa', modo === 'libro')}{/each}
+          {#each parte.grupos as g, gi (gi)}{@render bloque(g)}{/each}
         {/each}
       </div>
     </section>

@@ -1,8 +1,8 @@
 import type { Sesion, Sustituto } from '../../core/db';
 import { iso } from '../../core/fechas';
 import { cargarPrefs } from '../ajustes';
-import { armarPlan, dondeEstas, historialDe, ordenDeGrupos, resumenPR, type DondeEstas, type Historial, type Modo, type Parte, type SesionConSeries } from './calculos';
-import { leerAjustes, sesionesConSeries, todosLosSustitutos, type AjustesEntreno } from './datos';
+import { armarPlan, dondeEstas, historialDe, nombreCorto, ordenDeGrupos, resumenPR, type DiaLugares, type DondeEstas, type Historial, type Modo, type Parte, type SesionConSeries } from './calculos';
+import { leerAjustes, leerDia, otraVezDe, saltadosDe, sesionesConSeries, todosLosSustitutos, type AjustesEntreno } from './datos';
 import { gruposDeRutina, programa, type Ejercicio, type Grupo, type Letra, type Programa } from './programa';
 import { fechaDia, letraQueToca, proximasLetras, semanaDelPrograma, armarSemana, ultimasMejor, type DiaSemana } from './semana';
 
@@ -12,6 +12,8 @@ export interface Contexto {
   aj: AjustesEntreno;
   todas: SesionConSeries[];
   sustitutos: Record<string, Sustituto>;
+  /** Dónde haces hoy cada ejercicio de gym y qué superseries partiste (la fecha de la sesión, o la de hoy). */
+  dia: DiaLugares;
   /** Sesión de hoy: abierta, terminada o ninguna. */
   hoy: { sesion: Sesion; estado: 'abierta' | 'hecha' } | null;
   letra: Letra;
@@ -29,7 +31,7 @@ export interface Contexto {
   cardioHoy: 'planeado' | 'hecho' | null;
 }
 
-export const planDe = (c: Pick<Contexto, 'grupos'>, modo: Modo, primero: 'gym' | 'casa'): Parte[] => armarPlan(c.grupos, modo, primero);
+export const planDe = (c: Pick<Contexto, 'grupos' | 'dia'>, modo: Modo, primero: 'gym' | 'casa'): Parte[] => armarPlan(c.grupos, modo, primero, c.dia);
 
 export async function cargarContexto(ahora = new Date()): Promise<Contexto | null> {
   const p = await programa();
@@ -52,6 +54,14 @@ export async function cargarContexto(ahora = new Date()): Promise<Contexto | nul
 
   const previos = grupos.flatMap((g) => g.ejercicios).map((e) => ({ e, series: historialDe(excluir(todas, hoy?.sesion.id), e.clave)[0]?.series ?? [] }));
   const donde = dondeEstas(letra, nth, anterior, '', previos);
+  // Lo que dejaste «para otra vez» la última vez se recuerda con calma, una sola línea.
+  if (ultima?.id != null && (await otraVezDe(ultima.id)) === 'si') {
+    const dejados = new Set(await saltadosDe(ultima.id));
+    const hechasHoy = new Set((todas.find((x) => x.sesion.id === hoy?.sesion.id)?.series ?? []).map((x) => x.clave));
+    const hechasAntes = new Set((todas.find((x) => x.sesion.id === ultima.id)?.series ?? []).map((x) => x.clave));
+    const lista = grupos.flatMap((g) => g.ejercicios).filter((e) => dejados.has(e.clave) && !hechasAntes.has(e.clave) && !hechasHoy.has(e.clave));
+    if (lista.length) donde.items.push(`Quedó para esta vez: <b>${lista.map((e) => (e.codigo ? e.codigo + ' ' : '') + nombreCorto(e.nombre)).join(', ')}</b>. Sin prisa.`);
+  }
 
   const dow = (ahora.getDay() + 6) % 7;
   const quiereCardio = aj.cardioHoy?.fecha === hoyIso ? aj.cardioHoy.si : !elegida && !!aj.cuando.cardio?.[dow];
@@ -64,7 +74,7 @@ export async function cargarContexto(ahora = new Date()): Promise<Contexto | nul
   const semana = armarSemana(ahora, sesiones, seguidas, aj.cuando.dias, cardio);
   const terminadas = sesiones.filter((s) => !s.abierta);
   return {
-    p, aj, todas, tocaPorCiclo: letraQueToca(p, sesiones)!, sustitutos: Object.fromEntries(susts.map((s) => [s.clave, s])), hoy, letra, grupos, semana,
+    p, aj, todas, tocaPorCiclo: letraQueToca(p, sesiones)!, sustitutos: Object.fromEntries(susts.map((s) => [s.clave, s])), dia: await leerDia(hoy?.sesion.fecha ?? hoyIso), hoy, letra, grupos, semana,
     semanaN: semanaDelPrograma(sesiones, ahora.getTime()), llevas: terminadas.length, nth, anterior, donde, mejor: ultimasMejor(sesiones), cardioHoy
   };
 }
