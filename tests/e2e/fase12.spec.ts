@@ -29,19 +29,23 @@ test('Mis fijos: la app lo propone con curiosidad, se agrega, se repite en la pr
   await page.getByRole('button', { name: 'Planear', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Acomoda la semana', level: 2 })).toBeVisible();
 
-  const idea = page.getByRole('region', { name: 'Una idea' });
+  // La idea ya no compite con lo principal: vive dentro de «Mis fijos», y el botón solo avisa que hay una.
+  await expect(page.getByRole('region', { name: 'Una idea' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mis fijos · 1 idea' }).click();
+  const idea = page.getByRole('dialog', { name: 'Mis fijos' }).getByRole('region', { name: 'Una idea' });
   await expect(idea.getByText('Tinga de pollo ha estado en tu menú 3 de 4 semanas. ¿Quieres dejarlo como fijo de la semana?')).toBeVisible();
   await revisarPantalla(page);
 
   // «No por ahora» la calla, también al volver
   await idea.getByRole('button', { name: 'No por ahora' }).click();
   await expect(page.getByRole('region', { name: 'Una idea' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.reload();
   await page.getByRole('button', { name: 'Comida', exact: true }).click();
   await page.getByRole('button', { name: 'Menú', exact: true }).first().click();
   await page.getByRole('button', { name: 'Planear', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Acomoda la semana', level: 2 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Una idea' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /1 idea/ })).toHaveCount(0);
 
   // Desde la receta se ve cuántas semanas aparece y se agrega a mis fijos
   await page.getByRole('button', { name: 'Volver', exact: true }).click();
@@ -90,7 +94,8 @@ test('Mis fijos: lo que planeas seguido y casi no registras se dice con curiosid
   await page.getByRole('button', { name: 'Comida', exact: true }).click();
   await page.getByRole('button', { name: 'Menú', exact: true }).first().click();
   await page.getByRole('button', { name: 'Planear', exact: true }).click();
-  const idea = page.getByRole('region', { name: 'Una idea' });
+  await page.getByRole('button', { name: 'Mis fijos (1) · 1 idea' }).click();
+  const idea = page.getByRole('dialog', { name: 'Mis fijos' }).getByRole('region', { name: 'Una idea' });
   await expect(idea.getByText('Planeas «Tinga de pollo» seguido (3 de 4 semanas) y lo registras poco. ¿Lo cambiamos por algo parecido?')).toBeVisible();
   await expect(page.getByText(/atrasad|falla|debes|mal\b/i)).toHaveCount(0);
   await revisarPantalla(page);

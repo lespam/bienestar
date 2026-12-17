@@ -12,6 +12,10 @@ export interface EventoIcs {
   hora?: string;
   minutos?: number;
   nota?: string;
+  /** Último día, si el evento dura varios días seguidos (solo eventos de todo el día). */
+  hasta?: string;
+  /** Sin el aviso de las 9 de la mañana: para eventos que solo se anotan, no se recuerdan. */
+  sinAviso?: boolean;
 }
 
 const escapar = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -47,11 +51,12 @@ export function calendarioIcs(eventos: EventoIcs[], ahora = new Date()): string 
     const conHora = !!e.hora && /^\d{2}:\d{2}$/.test(e.hora);
     l.push('BEGIN:VEVENT', 'UID:' + e.id.replace(/[^a-zA-Z0-9-]/g, '') + '@cuerpo-mente-alma', 'DTSTAMP:' + sello);
     if (conHora) { l.push('DTSTART:' + soloDigitos(e.fecha) + 'T' + e.hora!.replace(':', '') + '00', 'DTEND:' + finConHora(e.fecha, e.hora!, e.minutos ?? 15)); }
-    else l.push('DTSTART;VALUE=DATE:' + soloDigitos(e.fecha), 'DTEND;VALUE=DATE:' + sumarDia(e.fecha));
+    else l.push('DTSTART;VALUE=DATE:' + soloDigitos(e.fecha), 'DTEND;VALUE=DATE:' + sumarDia(e.hasta && e.hasta > e.fecha ? e.hasta : e.fecha));
     l.push('SUMMARY:' + escapar(e.titulo));
     if (e.nota) l.push('DESCRIPTION:' + escapar(e.nota));
     // Un aviso a la hora del evento; en los de todo el día, a las 9 de ese día.
-    l.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + escapar(e.titulo), conHora ? 'TRIGGER:PT0S' : 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT');
+    if (!e.sinAviso) l.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + escapar(e.titulo), conHora ? 'TRIGGER:PT0S' : 'TRIGGER:PT9H', 'END:VALARM');
+    l.push('END:VEVENT');
   }
   l.push('END:VCALENDAR');
   return l.map(plegar).join('\r\n') + '\r\n';
@@ -60,4 +65,11 @@ export function calendarioIcs(eventos: EventoIcs[], ahora = new Date()): string 
 /** Comparte el archivo con el calendario del teléfono o lo descarga. */
 export function entregarIcs(nombre: string, eventos: EventoIcs[]) {
   return entregarArchivo(nombre.endsWith('.ics') ? nombre : nombre + '.ics', new TextEncoder().encode(calendarioIcs(eventos)), 'text/calendar');
+}
+
+/** Un enlace que abre Google Calendar con el evento de todo el día ya escrito; tú lo guardas ahí. */
+export function enlaceGoogleCalendar(e: Pick<EventoIcs, 'titulo' | 'fecha' | 'hasta' | 'nota'>): string {
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: e.titulo, dates: soloDigitos(e.fecha) + '/' + sumarDia(e.hasta && e.hasta > e.fecha ? e.hasta : e.fecha) });
+  if (e.nota) q.set('details', e.nota);
+  return 'https://calendar.google.com/calendar/render?' + q.toString();
 }

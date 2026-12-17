@@ -2,7 +2,7 @@ import { armarLista } from './compras';
 import { fechaDe } from './calculos';
 import { leerCompras, leerHistorial, leerPerfiles, leerPrep, leerSilenciadas, listarRecetas, menuDe } from './datos';
 import { yaToca, type YaToca } from './frecuencia';
-import { porDiaYUrgencia } from './preparacion';
+import { porDiaYUrgencia, tandasDeHoy } from './preparacion';
 import { fechasDeSemana } from './semana';
 
 // Lo que Inicio muestra en «Hoy toca»: lo siguiente por preparar y lo que ya toca comprar. Máximo 3 filas en total.
@@ -25,7 +25,7 @@ async function nombresEnLista(hoy: string): Promise<string[]> {
 
 export async function resumenHoyToca(hoy = fechaDe(0)): Promise<ResumenHoyToca> {
   const [tandas, hist, silencio] = await Promise.all([leerPrep(), leerHistorial(), leerSilenciadas()]);
-  const pendientes = [...tandas].filter((t) => t.fecha <= hoy).sort(porDiaYUrgencia).flatMap((t) => t.items.filter((i) => !i.ok));
+  const pendientes = tandasDeHoy(tandas, hoy).sort(porDiaYUrgencia).flatMap((t) => t.items.filter((i) => !i.ok));
   const prep = pendientes[0] ? { t: pendientes[0].t, ...(pendientes[0].m ? { m: pendientes[0].m } : {}) } : null;
   const lugar = MAX_HOY_TOCA - (prep ? 1 : 0);
   // Solo si hay algo que sugerir se revisa la lista de la semana (cuesta leer el menú y las recetas).

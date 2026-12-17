@@ -19,6 +19,13 @@
   let nNivel = $state<Nivel>('nogusta');
   let nEdita = $state(false);
   let sugerencias = $state<string[]>([]);
+  /** Hasta 4 ingredientes de tus recetas que empiezan igual o contienen lo que escribes. */
+  const parecidos = $derived.by(() => {
+    const q = norm(nNombre.trim());
+    if (nEdita || q.length < 2) return [];
+    const hay = sugerencias.filter((x) => norm(x).includes(q) && norm(x) !== q);
+    return [...hay.filter((x) => norm(x).startsWith(q)), ...hay.filter((x) => !norm(x).startsWith(q))].slice(0, 4);
+  });
   db.recetas.toArray().then((rs) => {
     const vistos: Record<string, string> = {};
     for (const r of rs) for (const it of r.ing) { const k = norm(it[2]); if (k && !vistos[k]) vistos[k] = cap(it[2].toLowerCase()); }
@@ -320,8 +327,13 @@
 {#if nav.hojaAbierta('pf-no')}
   <Hoja titulo={nEdita ? 'Cambiar nivel' : 'Algo que no me gusta'}>
     <label class="pf-lbl" for="pf-no-n">Ingrediente</label>
-    <input type="text" id="pf-no-n" list="pf-sug" placeholder="Ej. Cilantro" autocomplete="off" bind:value={nNombre} readonly={nEdita} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); guardarNo(); } }} />
-    <datalist id="pf-sug">{#each sugerencias as s (s)}<option value={s}></option>{/each}</datalist>
+    <input type="text" id="pf-no-n" placeholder="Ej. Cilantro" autocomplete="off" bind:value={nNombre} readonly={nEdita} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); guardarNo(); } }} />
+    <!-- Las sugerencias son de la app y salen dentro de la hoja, debajo del campo: la lista del teléfono se dibujaba encima y tapaba todo. -->
+    {#if parecidos.length}
+      <div class="pf-sugs" role="group" aria-label="Sugerencias de ingredientes">
+        {#each parecidos as s (s)}<button onclick={() => (nNombre = s)}>{s}</button>{/each}
+      </div>
+    {/if}
     {#if !nEdita}
       <div class="seg" role="radiogroup" aria-label="Quién">
         {#each [['les', 'Yo'], ['jeff', 'Jeff'], ['ambos', 'Los dos']] as [v, n] (v)}

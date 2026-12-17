@@ -47,8 +47,6 @@
     const fs = mes.flat().map((x) => x.f);
     menuDe(fs).then((m) => (itemsMes = m));
   });
-  const ZOOMS = ['mes', 'semana', 'dia'] as const;
-  function zoom(d: number) { const i = Math.min(2, Math.max(0, ZOOMS.indexOf(tarjetas.vista) + d)); tarjetas.vista = ZOOMS[i]; moviendo = null; }
   async function irADia(f: string) {
     const k = [0, -1].find((x) => semanaDe(x).includes(f));
     if (k == null) { avisos.mostrar('Ese día queda fuera de estas dos semanas'); return; }
@@ -191,7 +189,6 @@
   const lugares = $derived(semanaK < 0 ? LUGARES.filter((l) => l !== 'a' && l !== 'p') : LUGARES);
   const primerDia = (ds: string[]) => ds.find((f) => f >= hoy) ?? ds[0];
   let dia = $state('');
-  $effect(() => { if (!dias.includes(dia)) dia = primerDia(dias); });
   const pasado = $derived(dia < hoy);
   const delDia = $derived(items.filter((m) => m.fecha === dia));
   /** Un plato ya puesto que tocaste para moverlo a otro lugar o a otro día. */
@@ -202,6 +199,14 @@
   let diasPlan = $state<string[]>([]);
   const diasElegidos = $derived(diasPlan.filter((f) => dias.includes(f) && f >= hoy));
   function alternarDiaPlan(f: string) { diasPlan = diasPlan.includes(f) ? diasPlan.filter((x) => x !== f) : [...diasPlan, f]; }
+  /** Lunes a viernes de lo que falta de la semana. */
+  function soloEntreSemana() { diasPlan = dias.slice(0, 5).filter((f) => f >= hoy); }
+  /** La tabla y la tira de días muestran solo los días que elegiste planear; los que ya tienen algo siguen a la vista. */
+  const diasVista = $derived(diasElegidos.length ? dias.filter((f) => diasElegidos.includes(f) || items.some((m) => m.fecha === f)) : dias);
+  $effect(() => { if (!diasVista.includes(dia)) dia = primerDia(diasVista); });
+  let opcionesPlan = $state(false);
+  const tiemposTxtPlan = $derived(tiemposTxt(tarjetas.tiempos).replace(/^./, (c) => c.toUpperCase()) || 'Ningún tiempo');
+  const diasTxtPlan = $derived(diasElegidos.length ? (diasElegidos.length === 5 && diasElegidos.every((f) => dias.slice(0, 5).includes(f)) ? 'lunes a viernes' : diasElegidos.length + (diasElegidos.length === 1 ? ' día' : ' días')) : 'los días que faltan');
   async function quitarPlato() {
     const de = moviendo;
     moviendo = null;
@@ -598,50 +603,39 @@
       <div class="m-chips" role="radiogroup" aria-label="Qué semana">
         {#each [[0, 'Esta semana'], [-1, 'Próxima semana']] as const as [k, t] (k)}<button role="radio" aria-checked={semanaK === k} class:on={semanaK === k} onclick={() => cambiarSemana(k)}>{t}</button>{/each}
       </div>
-      <div class="tj-reps">
-        <button class="ghost tj-rep" onclick={abrirRepetir}>{repetirTxt}</button>
-        <button class="ghost tj-rep" onclick={abrirFijos}>Mis fijos{fijos.length ? ' (' + fijos.length + ')' : ''}</button>
-        <button class="ghost tj-rep tj-rep-sg" onclick={abrirSugerir}>Sugerir menú</button>
-      </div>
     </div>
-    {#if sug}
-      <section class="tj-sug" aria-label="Una idea" aria-live="polite">
-        <p>{sugerenciaTxt(sug, recetaPorId[sug.r].n)}</p>
-        <div class="two">
-          {#if sug.tipo === 'fijo'}<button class="start" onclick={aceptarSug}>Agregar a mis fijos</button>{:else}<button class="ghost" onclick={() => nav.abrir('recetas')}>Ver recetas</button>{/if}
-          <button class="ghost" onclick={rechazarSug}>No por ahora</button>
-        </div>
-      </section>
-    {/if}
     <section class="tj-plan" aria-labelledby="tj-plan-t">
-      <b id="tj-plan-t">¿Qué tiempos quieres planear?</b>
-      <div class="m-chips" role="group" aria-labelledby="tj-plan-t">
-        {#each TIEMPOS as t (t.l)}<button class:on={tarjetas.tiempos.includes(t.l)} aria-pressed={tarjetas.tiempos.includes(t.l)} onclick={() => alternarTiempo(t.l)}>{t.n}</button>{/each}
+      <div class="tj-plan-h">
+        <span><b id="tj-plan-t">Llenar la semana</b><small>{tiemposTxtPlan} · {diasTxtPlan}</small></span>
+        <button class="link-btn" aria-expanded={opcionesPlan} aria-controls="tj-opciones" onclick={() => (opcionesPlan = !opcionesPlan)}>{opcionesPlan ? 'Listo' : 'Cambiar'}</button>
       </div>
-      <button class="link-btn" aria-expanded={verColaciones} aria-controls="tj-col" onclick={() => (verColaciones = !verColaciones)}>Colaciones {verColaciones ? '▴' : '▾'}</button>
-      <div class="m-chips" id="tj-col" role="group" aria-label="Colaciones" hidden={!verColaciones}>
-        {#each COLACIONES as t (t.l)}<button class:on={tarjetas.tiempos.includes(t.l)} aria-pressed={tarjetas.tiempos.includes(t.l)} onclick={() => alternarTiempo(t.l)}>{t.n}</button>{/each}
+      <div class="tj-opciones" id="tj-opciones" hidden={!opcionesPlan}>
+        <b id="tj-tiempos-t">¿Qué tiempos quieres planear?</b>
+        <div class="m-chips" role="group" aria-labelledby="tj-tiempos-t">
+          {#each TIEMPOS as t (t.l)}<button class:on={tarjetas.tiempos.includes(t.l)} aria-pressed={tarjetas.tiempos.includes(t.l)} onclick={() => alternarTiempo(t.l)}>{t.n}</button>{/each}
+        </div>
+        <button class="link-btn" aria-expanded={verColaciones} aria-controls="tj-col" onclick={() => (verColaciones = !verColaciones)}>Colaciones {verColaciones ? '▴' : '▾'}</button>
+        <div class="m-chips" id="tj-col" role="group" aria-label="Colaciones" hidden={!verColaciones}>
+          {#each COLACIONES as t (t.l)}<button class:on={tarjetas.tiempos.includes(t.l)} aria-pressed={tarjetas.tiempos.includes(t.l)} onclick={() => alternarTiempo(t.l)}>{t.n}</button>{/each}
+        </div>
+        <b id="tj-dias-t">¿En qué días?</b>
+        <div class="m-chips" role="group" aria-labelledby="tj-dias-t">
+          {#each dias as f, i (f)}<button class:on={diasElegidos.includes(f)} aria-pressed={diasElegidos.includes(f)} disabled={f < hoy} aria-label={nombreDia(f) + ' ' + numeroDia(f)} onclick={() => alternarDiaPlan(f)}>{LETRA_DIA[i]} {numeroDia(f)}</button>{/each}
+        </div>
+        <button class="link-btn" onclick={soloEntreSemana}>Solo lunes a viernes</button>
+        <small>{diasElegidos.length ? diasElegidos.length + (diasElegidos.length === 1 ? ' día elegido.' : ' días elegidos.') + ' La tabla muestra solo esos.' : 'Sin elegir días, entran en los que faltan de la semana.'}</small>
       </div>
-      <b id="tj-dias-t">¿En qué días?</b>
-      <div class="m-chips" role="group" aria-labelledby="tj-dias-t">
-        {#each dias as f, i (f)}<button class:on={diasElegidos.includes(f)} aria-pressed={diasElegidos.includes(f)} disabled={f < hoy} aria-label={nombreDia(f) + ' ' + numeroDia(f)} onclick={() => alternarDiaPlan(f)}>{LETRA_DIA[i]} {numeroDia(f)}</button>{/each}
-      </div>
-      <small>{diasElegidos.length ? diasElegidos.length + (diasElegidos.length === 1 ? ' día elegido.' : ' días elegidos.') : 'Sin elegir días, entran en los que faltan de la semana.'}</small>
       <button class="start" disabled={!tarjetas.tiempos.length} onclick={elegirPorTiempos}>Elegir con tarjetas</button>
-      <small>Cada sí va a su tiempo, en el siguiente día libre. Después lo acomodas como quieras.</small>
+      <div class="tj-ayudas" role="group" aria-label="Otras formas de llenarla">
+        <button class="tj-ayuda" onclick={abrirSugerir}>Sugerir menú</button>
+        <button class="tj-ayuda" onclick={abrirRepetir}>{repetirTxt}</button>
+        <button class="tj-ayuda" onclick={abrirFijos}>Mis fijos{fijos.length ? ' (' + fijos.length + ')' : ''}{sug ? ' · 1 idea' : ''}</button>
+      </div>
     </section>
     <div class="m-chips" role="radiogroup" aria-label="Cómo ver">
       {#each [['mes', 'Mes'], ['semana', 'Toda la semana'], ['dia', 'Un día']] as const as [v, t] (v)}<button role="radio" aria-checked={tarjetas.vista === v} class:on={tarjetas.vista === v} onclick={() => { tarjetas.vista = v; moviendo = null; }}>{t}</button>{/each}
-      <button class="tj-zoom" aria-label="Alejar" disabled={tarjetas.vista === 'mes'} onclick={() => zoom(-1)}>−</button>
-      <button class="tj-zoom" aria-label="Acercar" disabled={tarjetas.vista === 'dia'} onclick={() => zoom(1)}>+</button>
     </div>
     <p class="seg-help" aria-live="polite">{ayudaAcomodar}</p>
-    {#if moviendo}
-      <div class="tj-acc" role="group" aria-label="Qué hacer con este plato">
-        <button class="ghost" aria-pressed={copiando} class:on={copiando} onclick={() => (copiando = !copiando)}>{copiando ? 'Se copiará: toca el lugar' : 'Copiar en vez de mover'}</button>
-        <button class="link-btn" onclick={quitarPlato}>Quitar de este día</button>
-      </div>
-    {/if}
     <!-- Fija arriba de la tabla al bajar: no hay que ir a buscar tus elegidas (y el aviso de Deshacer no la tapa). -->
     {#if elegidas.length}<div class="tj-bandeja">
       <h4 class="pat-sub">Tus elegidas</h4>
@@ -673,9 +667,9 @@
         <table class="tj-tabla" style:--cols={columnas.length}>
           <thead><tr><th scope="col"><span class="sr-only">Día</span></th>{#each columnas as t (t.l)}<th scope="col">{t.n}</th>{/each}</tr></thead>
           <tbody>
-            {#each dias as f, i (f)}
+            {#each diasVista as f (f)}
               <tr class:hoy={f === hoy}>
-                <th scope="row" class:past={f < hoy}>{LETRA_DIA[i]}<b>{numeroDia(f)}</b></th>
+                <th scope="row" class:past={f < hoy}>{LETRA_DIA[dias.indexOf(f)]}<b>{numeroDia(f)}</b></th>
                 {#each columnas as t (t.l)}
                   {@const m = indice.get(llave(f, t.l))}
                   {@const mov = !!moviendo && moviendo.f === f && moviendo.l === t.l}
@@ -688,7 +682,8 @@
       </div>
     {:else}
     <div class="tj-dias" role="radiogroup" aria-label="Día">
-      {#each dias as f, i (f)}
+      {#each diasVista as f (f)}
+        {@const i = dias.indexOf(f)}
         {@const n = items.filter((m) => m.fecha === f).length}
         <button class="tj-dia" role="radio" aria-checked={dia === f} class:on={dia === f} class:past={f < hoy} data-f={f} aria-label={nombreDia(f) + ' ' + numeroDia(f) + (n ? ', ' + n + (n === 1 ? ' comida' : ' comidas') : ', libre')} onclick={() => tocaDia(f)}>{LETRA_DIA[i]}<b>{numeroDia(f)}</b><i class:f={n > 0}></i></button>
       {/each}
@@ -720,6 +715,14 @@
       </div>
     {/if}
     <button class="ghost" onclick={verMenu}>Ver el menú de {semanaK ? 'la próxima semana' : 'la semana'}</button>
+    {#if moviendo}
+      <div class="tj-acc" role="group" aria-label="Qué hacer con este plato">
+        <b>{platoTxt(indice.get(llave(moviendo.f, moviendo.l))!)}</b>
+        <button class="ghost" aria-pressed={copiando} class:on={copiando} onclick={() => (copiando = !copiando)}>{copiando ? 'Se copiará: toca el lugar' : 'Copiar en vez de mover'}</button>
+        <button class="ghost" onclick={quitarPlato}>Quitar de este día</button>
+        <button class="link-btn" onclick={() => { moviendo = null; copiando = false; }}>Cancelar</button>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -738,6 +741,15 @@
 
 {#if nav.hojaAbierta('tj-fj')}
   <Hoja titulo="Mis fijos">
+  {#if sug}
+    <section class="tj-sug" aria-label="Una idea" aria-live="polite">
+      <p>{sugerenciaTxt(sug, recetaPorId[sug.r].n)}</p>
+      <div class="two">
+        {#if sug.tipo === 'fijo'}<button class="start" onclick={aceptarSug}>Agregar a mis fijos</button>{:else}<button class="ghost" onclick={() => { nav.cerrar(); nav.abrir('recetas'); }}>Ver recetas</button>{/if}
+        <button class="ghost" onclick={rechazarSug}>No por ahora</button>
+      </div>
+    </section>
+  {/if}
     {#if fijos.length}
       <p class="seg-help">Las tarjetas empiezan por ellos. «Poner mis fijos» los acomoda en los lugares libres de {semanaK ? 'la próxima semana' : 'esta semana'}, de hoy en adelante.</p>
       <ul class="fj-list">

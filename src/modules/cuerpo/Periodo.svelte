@@ -1,6 +1,8 @@
 <script lang="ts">
   import { avisos } from '../../core/aviso.svelte';
   import { iso } from '../../core/fechas';
+  import { enlaceGoogleCalendar, entregarIcs } from '../../core/ics';
+  import { periodos } from './ciclo';
   import { claveDia, diasDelMes, etiquetaFecha, nombreMes, sumarMes } from './calculos';
   import { diasDePeriodo, marcarDia, quitarDia } from './datos';
 
@@ -23,6 +25,20 @@
   const marcado = $derived(sel in dias);
   const futuro = $derived(sel > hoyIso);
   const lista = $derived(Object.keys(dias).sort().reverse().slice(0, 40));
+
+  /** La racha de días seguidos que incluye el día elegido: es el Período que se puede llevar al calendario. */
+  const racha = $derived.by(() => {
+    if (!marcado) return null;
+    const p = periodos(Object.keys(dias)).find((x) => sel >= x.inicio && sel <= sumarDias(x.inicio, x.dias - 1));
+    return p ? { inicio: p.inicio, fin: sumarDias(p.inicio, p.dias - 1) } : null;
+  });
+  function sumarDias(f: string, n: number) { const d = new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10) + n); return iso(d); }
+  const enlaceCal = $derived(racha ? enlaceGoogleCalendar({ titulo: 'Período', fecha: racha.inicio, hasta: racha.fin }) : '');
+  const rangoTxt = $derived(racha ? (racha.inicio === racha.fin ? etiquetaFecha(racha.inicio) : etiquetaFecha(racha.inicio) + ' al ' + etiquetaFecha(racha.fin)) : '');
+  async function bajarIcs() {
+    if (!racha) return;
+    await entregarIcs('periodo-' + racha.inicio, [{ id: 'periodo-' + racha.inicio, titulo: 'Período', fecha: racha.inicio, hasta: racha.fin, sinAviso: true }]);
+  }
 
   function ir(delta: number) { mes = sumarMes(mes.a, mes.m, delta); }
   function elegir(k: string) { clearTimeout(temporizador); sel = k; nota = dias[k] ?? ''; }
@@ -66,6 +82,14 @@
     <label for="dn-text" class="dn-lab">Nota del día</label>
     <textarea id="dn-text" rows="2" disabled={!marcado} placeholder={marcado ? 'Escribe una nota' : 'Marca el día para escribir una nota'} bind:value={nota} oninput={escribir}></textarea>
   </div>
+  {#if racha}
+    <div class="per-cal">
+      <b>¿Lo agregas a tu calendario?</b>
+      <p class="tool-note left">Es opcional. Se anota «Período, {rangoTxt}» como evento de todo el día, sin avisos. Si cambias los días aquí, el evento del calendario no cambia solo.</p>
+      <a class="start" href={enlaceCal} target="_blank" rel="noopener">Agregar a mi calendario</a>
+      <button class="link-btn" onclick={bajarIcs}>Otro calendario (archivo .ics)</button>
+    </div>
+  {/if}
   <div class="per-list">
     <h4>Fechas registradas</h4>
     <div>

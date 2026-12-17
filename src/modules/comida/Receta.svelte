@@ -14,7 +14,7 @@
   import type { Fijo, SemanasDe } from './fijos';
   import type { ItemMenu, LugarMenu } from '../../core/db';
   import FormReceta from './FormReceta.svelte';
-  import { AnfitrionIA, cambiosDeIngredientes, cargarGemini, geminiLista, HojaImagen, iaLista, pedirIA, tipsDeReceta } from '../ia';
+  import { AnfitrionIA, cambiosDeIngredientes, cargarGemini, HojaImagen, iaLista, pedirIA, tipsDeReceta } from '../ia';
   import { nombreImagen, sePuedeGenerar } from './imagen';
 
   const id = String(nav.pantalla?.datos?.id ?? '');
@@ -347,7 +347,7 @@
       <h4 id="rc-h5">{imagenNombre}</h4>
       {#if fotoUrl}<button class="link-btn ampliable" aria-label="Ver la imagen en grande" onclick={() => visor.abrir([{ src: fotoUrl, alt: imagenNombre }])}><img class="rc-page" src={fotoUrl} alt={imagenNombre} /></button>{:else}<p class="seg-help">Aún no tiene. Se ve en las tarjetas si activas las fotos.</p>{/if}
       <button class="add" onclick={() => archivo?.click()}>{r.img ? 'Cambiar foto' : '+ Agregar foto'}</button>
-      {#if geminiLista() && sePuedeGenerar(r)}<button class="add" onclick={() => nav.abrirHoja('rc-img')}>{r.img ? 'Generar otra imagen' : 'Generar imagen'}</button>{/if}
+      {#if sePuedeGenerar(r)}<button class="add" onclick={() => nav.abrirHoja('rc-img')}>{r.img ? 'Generar otra imagen' : 'Generar imagen'}</button>{/if}
       <input bind:this={archivo} type="file" accept="image/*" hidden onchange={elegirFoto} aria-label="Elegir la foto del platillo" />
     </section>
 

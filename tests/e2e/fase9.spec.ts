@@ -413,7 +413,9 @@ test('Acomoda la semana: planear por tiempos (desayuno y cena, sin bases) y ver 
   await page.getByRole('button', { name: 'Semana siguiente' }).click();
   await page.getByRole('button', { name: 'Planear', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Acomoda la semana', level: 2 })).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar', exact: true }).click();
   await page.getByRole('button', { name: 'Comida', exact: true, pressed: true }).click();
+  await page.getByRole('button', { name: 'Listo', exact: true }).click();
   await expect(page.getByRole('columnheader', { name: 'Comida' })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Desayuno' })).toBeVisible();
   // Backlog 33: las columnas no se aprietan; si no caben, la tabla se desplaza a los lados con los días fijos

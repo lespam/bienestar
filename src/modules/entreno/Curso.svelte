@@ -5,12 +5,13 @@
   import { avisos } from '../../core/aviso.svelte';
   import { mantenerEncendida } from '../../core/pantalla';
   import { prefs } from '../ajustes';
-  import { armarPlan, claveDeGrupo, columnas, conSaltados, esMixta, llave, lugarDe, ordenDeGrupos, pasoActual, pasosDeGrupo, reloj, textoSeries, type Lugar, type Modo } from './calculos';
+  import { armarPlan, casillaDeTiempo, claveDeGrupo, columnas, esPorTiempo, conSaltados, esMixta, llave, lugarDe, ordenDeGrupos, pasoActual, pasosDeGrupo, reloj, textoSeries, type Lugar, type Modo } from './calculos';
   import { cargarContexto, datosDeEjercicio, type Contexto } from './contexto';
   import { borrarSerie, guardarSerie, guardarSustituto, leerDia, ponerLugar, ponerNota, ponerPartir, ponerSaltado, quitarSustituto, saltadosDe, terminarSesion } from './datos';
   import { borrador, limpiarBorrador, llaveBorrador } from './borrador.svelte';
   import { gruposDeRutina, type CampoReg, type Ejercicio, type Grupo, type Letra } from './programa';
   import type { Serie } from '../../core/db';
+  import Cronometro from './Cronometro.svelte';
   import LugarHoy from './LugarHoy.svelte';
   import PartirSuper from './PartirSuper.svelte';
   import SustitutoHoja from './SustitutoHoja.svelte';
@@ -165,6 +166,14 @@
       v[campo] = txt !== '' && Number.isFinite(Number(txt)) ? Number(txt) : valorPrevio(e, n, campo);
     }
     return v;
+  }
+
+  /** El cronómetro paró: el tiempo se escribe en la casilla de segundos que toca de la serie actual. */
+  function anotarTiempo(e: Ejercicio, n: number, segundos: number) {
+    const escritas: Partial<Record<CampoReg, boolean>> = {};
+    for (const { campo } of columnas(e.registro, unidad)) escritas[campo] = (borrador.v[llaveBorrador(e.clave, n, campo)] ?? '') !== '';
+    const campo = casillaDeTiempo(e.registro, escritas);
+    if (campo) borrador.v[llaveBorrador(e.clave, n, campo)] = String(segundos);
   }
 
   async function guardar() {
@@ -324,6 +333,9 @@
           {:else}
             {#if pr.ultima}
               <div class="rec">{dia ? dia[0].toUpperCase() + dia.slice(1) : 'Antes'}: <b>{textoSeries(e.registro, pr.ultima.series, oculto)}</b>{#if pr.record} · Récord <b>{oculto ? pr.record.tapado : pr.record.texto}</b>{/if}</div>
+            {/if}
+            {#if ahoraEj && revisar == null && esPorTiempo(e.registro)}
+              <Cronometro nombre={sust ?? e.nombre} alParar={(seg) => anotarTiempo(e, paso!.s, seg)} />
             {/if}
             <table class="sets">
               <thead><tr><th>Serie</th>{#each columnas(e.registro, unidad) as col (col.campo)}<th>{col.texto}</th>{/each}</tr></thead>

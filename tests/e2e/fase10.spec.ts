@@ -78,7 +78,9 @@ test('Etiquetas: se ponen en la receta y se filtran en el Recetario', async ({ p
   await page.getByRole('button', { name: 'Volver' }).click();
   await page.getByLabel('Etiqueta').selectOption('Para recibir');
   await expect(page.getByText(/Mostrando 1 de 2/)).toBeVisible();
-  await page.getByRole('button', { name: 'Quitar filtro: Etiqueta: Para recibir' }).click();
+  // Cada filtro se ve una sola vez, en su propio control: no hay una segunda etiqueta con ×
+  await expect(page.getByRole('group', { name: 'Filtros activos' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Quitar filtros' }).click();
   await expect(page.getByText(/Mostrando 2 de 2/)).toBeVisible();
   expect(errores).toEqual([]);
 });
@@ -122,6 +124,10 @@ test('Acomoda la semana: elegir los días donde entra lo que eliges con tarjetas
   await page.getByRole('button', { name: 'Menú', exact: true }).first().click();
   await page.getByRole('button', { name: 'Semana siguiente' }).click();
   await page.getByRole('button', { name: 'Planear', exact: true }).click();
+  // Las opciones de planeación se abren con «Cambiar»; cerradas, el resumen dice qué se planea
+  await expect(page.getByRole('group', { name: '¿En qué días?' })).toBeHidden();
+  await expect(page.getByText('Desayuno, comida y cena · los días que faltan')).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar', exact: true }).click();
   const dias = page.getByRole('group', { name: '¿En qué días?' }).getByRole('button');
   await expect(dias).toHaveCount(7);
   await dias.nth(2).click();
@@ -137,7 +143,7 @@ test('Acomoda la semana: elegir los días donde entra lo que eliges con tarjetas
   expect(errores).toEqual([]);
 });
 
-test('Acomoda la semana: zoom de mes a semana y a un día', async ({ page }) => {
+test('Acomoda la semana: mes, semana y un día', async ({ page }) => {
   const errores = vigilarConsola(page);
   await entrarConContenido(page);
   await page.getByRole('button', { name: 'Comida', exact: true }).click();
@@ -150,11 +156,10 @@ test('Acomoda la semana: zoom de mes a semana y a un día', async ({ page }) => 
   await expect(hoy).toHaveAttribute('aria-label', /libre/);
   await hoy.click();
   await expect(page.getByRole('radio', { name: 'Un día' })).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: 'Alejar' }).click();
+  await page.getByRole('radio', { name: 'Toda la semana' }).click();
   await expect(page.getByRole('radio', { name: 'Toda la semana' })).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: 'Alejar' }).click();
+  await page.getByRole('radio', { name: 'Mes' }).click();
   await expect(page.getByRole('grid')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Alejar' })).toBeDisabled();
   expect(errores).toEqual([]);
 });
 

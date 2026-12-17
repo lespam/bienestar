@@ -391,8 +391,10 @@ h4 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-t
 .meal-h { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px 6px; }
 .meal-h b { font-size: 16px; }
 .meal-h span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.food[role="button"] { cursor: pointer; min-height: 48px; } .food[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.food { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.food { display: flex; align-items: stretch; gap: 8px; padding: 0 8px 0 0; border-top: 1px solid var(--line); }
+.food-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 8px 10px 16px; min-height: 48px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.food-main:focus-visible, .food-mv:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.food-mv { align-self: center; min-height: 44px; min-width: 64px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: 13px; font-weight: 700; }
 .food .fn { font-size: 15px; }
 .food .fk { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .food small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1285,7 +1287,7 @@ textarea { font: inherit; color: var(--fg); }
 .tj-bandeja { position: sticky; top: -24px; margin: 0 -18px; padding: 10px 18px; background: var(--bg); border-bottom: 1px solid var(--line); display: grid; gap: 6px; z-index: 2; }
 .tj-bandeja .pat-sub { margin: 0; }
 .tj-bandeja .tj-pool { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-.tj-bandeja .tj-chip { flex: none; white-space: nowrap; position: relative; }
+.tj-bandeja .tj-chip { flex: none; white-space: nowrap; position: relative; touch-action: pan-x; }
 .tj-veces { margin-left: 6px; font-size: 12px; color: var(--muted); font-weight: 700; }
 /* Visor de imágenes (versión 2, fase 1) */
 .visor { position: fixed; inset: 0; z-index: 60; background: rgba(12, 8, 18, .94); display: grid; place-items: center; touch-action: none; overflow: hidden; outline: none; }
@@ -1319,11 +1321,10 @@ textarea { font: inherit; color: var(--fg); }
 /* Receta: escalar cambiando un ingrediente (versión 2) */
 .rc-q { border: 0; background: none; color: var(--fg); font: inherit; min-height: 44px; min-width: 44px; padding: 0 6px; text-align: right; text-decoration: underline dotted var(--muted); text-underline-offset: 4px; }
 .rc-ancla { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.tj-acc { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.tj-acc { position: sticky; bottom: 8px; z-index: 3; display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 20px; background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.tj-acc b { flex: 1 1 100%; font-size: 15px; }
 .tj-acc .ghost.on { border-color: var(--accent); background: var(--soft); }
 /* Acomoda la semana: vista de mes */
-.tj-zoom { width: 44px; height: 44px; border-radius: 99px; border: 1.5px solid var(--line); background: none; color: var(--fg); font-size: 20px; }
-.tj-zoom:disabled { opacity: .35; }
 .tj-mes-g { display: grid; gap: 4px; }
 .tj-mes-r { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 1px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
 .tj-mes-d { min-height: 48px; border: 0; border-radius: 12px; background: var(--panel); color: var(--fg); display: grid; place-items: center; font-size: 14px; font-weight: 600; padding: 2px 0; }
@@ -1378,8 +1379,6 @@ textarea { font: inherit; color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .hg-carta { transition: none; } }
 
 /* Mis fijos */
-.tj-reps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tj-rep-sg { grid-column: 1 / -1; }
 .cj { display: grid; gap: 8px; padding: 12px 14px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); position: sticky; top: 0; z-index: 4; }
 .cj-l { font-size: 13px; font-weight: 700; color: var(--muted); }
 .cj-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
@@ -1472,3 +1471,25 @@ textarea { font: inherit; color: var(--fg); }
   .phone.app:has(.tj-plan) .tj-tabla .tj-tc span { -webkit-line-clamp: 4; }
 }
 .gm-prev { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--soft); }
+/* Cronómetro dentro de la tarjeta de un ejercicio por tiempo */
+.crono-ej { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--soft); border-radius: 16px; padding: 10px 12px; }
+.crono-t { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.crono-ej .start { width: auto; min-width: 150px; min-height: 52px; padding: 0 20px; }
+.per-cal { display: grid; gap: 8px; background: var(--panel); border-radius: 16px; padding: 14px; }
+.per-cal a.start { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* Acomoda la semana: una acción principal y lo demás en segundo plano */
+.tj-plan-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tj-plan-h > span { display: grid; gap: 2px; min-width: 0; }
+.tj-plan-h b { font-size: 16px; }
+.tj-opciones { display: grid; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tj-opciones[hidden] { display: none; }
+.tj-ayudas { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.tj-ayuda { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: 13px; font-weight: 700; }
+.video .video-ph { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); pointer-events: none; }
+.video .play, .video .cap { position: relative; z-index: 1; }
+.video .cap { position: absolute; }
+.pf-sugs { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-sugs button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--fg); font-size: 14px; font-weight: 600; }
+.sh-panel .fi-jump { top: 0; margin: 0; }
+.fd-abc ~ .pick { scroll-margin-top: 64px; }
