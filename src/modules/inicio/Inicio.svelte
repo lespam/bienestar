@@ -176,6 +176,8 @@
     </section>
   {/if}
 
+  {#if listo}<button class="link-btn" onclick={() => nav.abrir('antojo')}>Tengo un antojo</button>{/if}
+
   {#if respaldo}
     <!-- Hasta el primer respaldo y después solo una vez al mes: un aviso fijo todos los días deja de verse. -->
     <section class="in-note" aria-label="Respaldo">

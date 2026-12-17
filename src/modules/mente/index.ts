@@ -6,6 +6,7 @@ import type { Meta } from '../../core/db';
 export { mensajeDelDia, fraseAlAzar, imagenAlAzar, sembrar } from './mensaje';
 export const Mente = () => import('./Mente.svelte');
 export const Alma = () => import('./Alma.svelte');
+export const Antojo = () => import('./Antojo.svelte');
 export const Comparar = () => import('./Comparar.svelte');
 
 /** Lo que Inicio muestra de tu planeador hoy. `dia` es -1 en sábado y domingo. */
@@ -23,3 +24,4 @@ export async function intencionDeLaSemana(lunes: string): Promise<string> {
 }
 /** El lunes de la semana de `hoy` (k = 0), de la que sigue (1), etc. */
 export const lunesDeLaSemana = (k: number, hoy = new Date()) => lunesDeSemana(k, hoy);
+export { FRASE_ANTOJO, leerAntojo, guardarAntojo, type Antojo as DatosAntojo } from './antojo';
