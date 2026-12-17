@@ -4,6 +4,7 @@ import { contarFuncion } from '../../core/uso';
 import { registroNuevo } from '../ajustes';
 import { comprasVacias, seccionDe, type EstadoCompras } from './compras';
 import { mezclarHay, vigente, type HayGuardado } from './nevera';
+import { debePonerse, filasDeSiempre, limpiarSiempre, type MarcaSiempre, type Siempre } from './siempre';
 import { usualesVacios, type DatosUsuales } from './usuales';
 import { normalizarLugares, type DatosLugares } from './lugares';
 import { agregarConsejos } from './consejos';
@@ -84,7 +85,12 @@ export async function agregarAlimentos(filas: Omit<Alimento, 'id'>[]): Promise<n
   await registroNuevo();
   return ids;
 }
-export const guardarAlimento = (a: Alimento) => db.registro.put(limpio(a));
+/** Lo que tocas ya es tuyo: deja de contar como «de siempre». */
+export const guardarAlimento = (a: Alimento) => {
+  const propio = { ...a };
+  delete propio.siempre;
+  return db.registro.put(limpio(propio));
+};
 export const quitarAlimento = (id: number) => db.registro.delete(id);
 /** Deja un día exactamente como estaba (para Deshacer). */
 export async function reponerDia(fecha: string, filas: Alimento[]) {
@@ -316,4 +322,60 @@ export async function leerUsuales(): Promise<DatosUsuales> { return { ...usuales
 export async function guardarUsuales(d: DatosUsuales) {
   await db.comida.put({ k: 'usuales', v: limpio(d) });
   await registroNuevo();
+}
+
+// ---------- Para el feed «Para ti» ----------
+/** Los id de las recetas que tienen foto o ilustración. */
+export const idsDeRecetasConFoto = async (): Promise<string[]> => (await db.recetas.filter((r) => !!r.img).primaryKeys()) as string[];
+
+// ---------- Mi desayuno de siempre ----------
+export async function leerSiempre(): Promise<Siempre | null> { return ((await db.comida.get('siempre'))?.v as Siempre | undefined) ?? null; }
+export async function guardarSiempre(s: Siempre) { await db.comida.put({ k: 'siempre', v: limpio({ items: limpiarSiempre(s.items) }) }); }
+const marcaDe = (fecha: string) => 'siempre:' + fecha;
+/**
+ * Pone tu desayuno de siempre en el registro de hoy, una sola vez. Si ya escribiste un desayuno, no pone nada.
+ * Devuelve true si lo puso ahora.
+ */
+export async function aplicarSiempre(fecha: string, hora: number): Promise<boolean> {
+  return db.transaction('rw', db.comida, db.registro, async () => {
+    const s = await leerSiempre();
+    const marca = (await db.comida.get(marcaDe(fecha)))?.v as MarcaSiempre | undefined;
+    if (!debePonerse(s, marca, hora)) return false;
+    const propios = (await alimentosDe(fecha)).some((a) => a.comida === 0);
+    if (propios) { await db.comida.put({ k: marcaDe(fecha), v: 'otro' }); return false; }
+    await db.registro.bulkAdd(filasDeSiempre(s, fecha) as Alimento[]);
+    await db.comida.put({ k: marcaDe(fecha), v: 'puesto' });
+    return true;
+  });
+}
+/** «Hoy fue otro»: quita lo que puso el desayuno de siempre ese día. Devuelve lo quitado para poder deshacer. */
+export async function corregirSiempre(fecha: string): Promise<Alimento[]> {
+  return db.transaction('rw', db.comida, db.registro, async () => {
+    const quitar = (await alimentosDe(fecha)).filter((a) => a.siempre);
+    await db.registro.bulkDelete(quitar.map((a) => a.id!));
+    await db.comida.put({ k: marcaDe(fecha), v: 'otro' });
+    return quitar;
+  });
+}
+/** Deshace «Hoy fue otro»: vuelve a poner lo que se quitó. */
+export async function reponerSiempre(fecha: string, filas: Alimento[]) {
+  await db.transaction('rw', db.comida, db.registro, async () => {
+    await db.registro.bulkAdd(filas.map((f) => { const r = { ...f }; delete r.id; return r; }));
+    await db.comida.put({ k: marcaDe(fecha), v: 'puesto' });
+  });
+}
+
+// ---------- «Ya la sé» y notas sobre Jeff ----------
+export async function leerConocidas(): Promise<string[]> { return ((await db.comida.get('conocidas'))?.v as string[] | undefined) ?? []; }
+/** Marca o desmarca «ya la sé». Devuelve cómo quedó. */
+export async function alternarConocida(id: string): Promise<boolean> {
+  const a = await leerConocidas(), ya = a.includes(id);
+  await db.comida.put({ k: 'conocidas', v: ya ? a.filter((x) => x !== id) : [...a, id] });
+  return !ya;
+}
+export async function leerNotasJeff(): Promise<Record<string, string>> { return ((await db.comida.get('notasJeff'))?.v as Record<string, string> | undefined) ?? {}; }
+export async function guardarNotaJeff(id: string, texto: string) {
+  const n = { ...(await leerNotasJeff()) }, t = texto.trim().slice(0, 160);
+  if (t) n[id] = t; else delete n[id];
+  await db.comida.put({ k: 'notasJeff', v: n });
 }

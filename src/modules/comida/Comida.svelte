@@ -7,9 +7,10 @@
   import { aBase64, AnfitrionIA, estimarComida, estimarDeFoto, iaLista, pedirIA } from '../ia';
   import { reducirFoto } from '../../core/imagen';
   import type { AlimentoEstimado } from '../ia';
-  import { COMIDAS, DIAS_ATRAS, recetaDeEstimados, registradoTxt, barra, partes, diaBreve, etiquetaDia, fechaDe, fmtN, fraseDia, kRango, macroLinea, porTxt, porcionDe, r1, recientes, sinRepetir, sumas, type Plato } from './calculos';
-  import { agregarAlimentos, alimentosDe, guardarAlimento, guardarReceta, leerPerfiles, flexibleDe, leerPrep, listarRecetas, menuDe, quitarAlimento, reponerDia, sembrarRecetas, ultimosRegistrados } from './datos';
+  import { COMIDAS, DIAS_ATRAS, norm, recetaDeEstimados, registradoTxt, barra, partes, diaBreve, etiquetaDia, fechaDe, fmtN, fraseDia, kRango, macroLinea, porTxt, porcionDe, r1, recientes, sinRepetir, sumas, type Plato } from './calculos';
+  import { agregarAlimentos, alimentosDe, aplicarSiempre, corregirSiempre, reponerSiempre, guardarAlimento, guardarReceta, leerPerfiles, flexibleDe, leerPrep, listarRecetas, menuDe, quitarAlimento, reponerDia, sembrarRecetas, ultimosRegistrados } from './datos';
   import { filaDeTanda } from './preparacion';
+  import SiempreHoja from './SiempreHoja.svelte';
   import { NOMBRE_LUGAR, fechasDeSemana, indexar, llave, nombreDia } from './semana';
   import { eleccion, reiniciarVista, vista } from './estado.svelte';
 
@@ -40,6 +41,8 @@
   let tanda = 0;
   async function cargar() {
     const mia = ++tanda, f = fecha, previo = fechaDe(off - 1);
+    // Tu desayuno de siempre se cuenta solo, una vez, el día de hoy
+    if (off === 0) await aplicarSiempre(f, new Date().getHours());
     const [hoy, ayer, menu, prep, flex] = await Promise.all([alimentosDe(f), alimentosDe(previo), menuDe([f]), leerPrep(), flexibleDe(fechaDe(0))]);
     if (mia === tanda) { items = hoy; anterior = ayer; plan = menu; tandas = prep; flexHoy = !!flex; }
   }
@@ -118,13 +121,31 @@
   let manual = $state<Record<'n' | 'por' | 'k' | 'p' | 'c' | 'g', string | number>>({ n: '', por: '', k: '', p: '', c: '', g: '' });
 
   async function abrirAgregar(c: 0 | 1 | 2 | 3) {
-    cual = c; pestaña = 'rec';
+    cual = c; pestaña = 'rec'; buscarRec = '';
     ultimos = await ultimosRegistrados();
     await sembrarRecetas();
     recetas = await listarRecetas();
     nav.abrirHoja('fd-add');
   }
   const lista = $derived(recientes(ultimos));
+  // Recetas: buscar por nombre y saltar por letra, como en el Recetario (son cientos).
+  let buscarRec = $state('');
+  const recetasVistas = $derived.by(() => {
+    const q = norm(buscarRec.trim());
+    return recetas.filter((r) => !q || norm(r.n).includes(q)).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  });
+  const letraRec = (r: Receta) => { const l = norm(r.n).charAt(0).toUpperCase(); return /[A-Z]/.test(l) ? l : '#'; };
+  const primerasRec = $derived.by(() => {
+    const m: Record<string, string> = {};
+    for (const r of recetasVistas) { const l = letraRec(r); if (!(l in m)) m[l] = r.id; }
+    return m;
+  });
+  const conLetras = $derived(recetasVistas.length > 20 && Object.keys(primerasRec).length > 1);
+  function saltarRec(l: string) {
+    const el = primerasRec[l] ? document.getElementById('fdr-' + primerasRec[l]) : null;
+    el?.scrollIntoView({ block: 'start' });
+    el?.focus({ preventScroll: true });
+  }
   const num = (t: string | number) => { const s = String(t ?? '').trim(); return s === '' ? null : Number(s.replace(',', '.')); };
 
   /** Una receta como alimento: una porción tuya, con los números aproximados de la receta. */
@@ -271,12 +292,27 @@
     avisos.deshacer('Copiado del día anterior: ' + COMIDAS[c].toLowerCase(), () => restaurar(f, antes));
   }
 
-  function tecla(e: KeyboardEvent, a: Alimento) {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    abrirEditar(a);
+  // ---------- Mover a otro tiempo de comida (mismo día) ----------
+  let moviendo = $state<Alimento | null>(null);
+  function abrirMover(a: Alimento) { moviendo = structuredClone($state.snapshot(a)) as Alimento; nav.abrirHoja('fd-move'); }
+  async function moverA(c: 0 | 1 | 2 | 3) {
+    const a = moviendo;
+    if (!a || a.comida === c) return;
+    const antes = instantanea(), f = fecha;
+    await guardarAlimento({ ...a, comida: c });
+    nav.cerrar();
+    await cargar();
+    avisos.deshacer(a.n + ' pasó a ' + COMIDAS[c].toLowerCase(), () => restaurar(f, antes));
   }
   const ref = $derived(perfil);
+
+  // ---------- Mi desayuno de siempre ----------
+  const haySiempre = $derived(items.some((a) => a.siempre));
+  async function hoyFueOtro() {
+    const f = fecha, quitado = await corregirSiempre(f);
+    await cargar();
+    avisos.deshacer('Listo, ese desayuno fue otro', async () => { await reponerSiempre(f, quitado); await cargar(); });
+  }
 </script>
 
 <div class="screen">
@@ -358,14 +394,21 @@
       <div class="meal">
         <div class="meal-h"><b>{nombre}</b><span>{lista.length ? Math.round(sumas(lista).k) + ' kcal aprox.' : ''}</span></div>
         {#each lista as a (a.id)}
-          <div class="food" role="button" tabindex="0" aria-label={'Editar o quitar ' + a.n} onclick={() => abrirEditar(a)} onkeydown={(e) => tecla(e, a)}>
-            <span class="fn">{a.n}</span><span class="fk">{a.k != null ? Math.round(a.k) : '–'}</span><small>{macroLinea(a)}</small>
+          <div class="food">
+            <button class="food-main" aria-label={'Editar o quitar ' + a.n} onclick={() => abrirEditar(a)}>
+              <span class="fn">{a.n}</span><span class="fk">{a.k != null ? Math.round(a.k) : '–'}</span><small>{macroLinea(a)}</small>
+            </button>
+            <button class="food-mv" aria-label={'Mover ' + a.n + ' a otro tiempo de comida'} onclick={() => abrirMover(a)}>Mover</button>
           </div>
         {:else}
           <p class="meal-empty">Aún no registras nada aquí.</p>
         {/each}
+        {#if mi === 0 && haySiempre}
+          <p class="meal-empty">Es tu desayuno de siempre; cuenta solo.</p>
+        {/if}
         <div class="meal-acts">
           <button class="add" onclick={() => abrirAgregar(mi as 0 | 1 | 2 | 3)}>+ Agregar</button>
+          {#if mi === 0 && haySiempre}<button class="add" onclick={hoyFueOtro}>Hoy fue otro</button>{/if}
           {#if lista.length}
             <button class="add" aria-label={'Copiar ' + nombre + ' a otro día'} onclick={() => abrirCopiar(mi as 0 | 1 | 2 | 3)}>Copiar a otro día</button>
           {:else if off > -DIAS_ATRAS && anterior.some((x) => x.comida === mi)}
@@ -375,7 +418,7 @@
       </div>
     {/each}
   </div>
-  {#if items.length}<p class="tool-note left">Toca un alimento para editarlo o quitarlo.</p>{/if}
+  {#if items.length}<p class="tool-note left">Toca un alimento para editarlo o quitarlo, o «Mover» para pasarlo a otro tiempo de comida.</p>{/if}
   {/if}
 
   <section class="tools">
@@ -384,6 +427,7 @@
       <button onclick={() => nav.abrir('menu')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>Menú</button>
       <button onclick={() => nav.abrir('recetas')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" /></svg>Recetario</button>
       <button onclick={() => nav.abrir('perfiles')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.1a5 5 0 0 1 5 4.9" /></svg>Perfiles</button>
+      <button onclick={() => nav.abrirHoja('fd-siempre')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 11h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 12h1.5a2.5 2.5 0 0 1 0 5H17M8 4v3M12 4v3" /></svg>Mi desayuno</button>
       <button onclick={() => nav.abrir('tips')}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" /></svg>Tips</button>
     </div>
   </section>
@@ -412,13 +456,22 @@
         </div>
       {:else if pestaña === 'rcp'}
         <div class="sh-panel">
-          {#each recetas.slice().sort((a, b) => a.n.localeCompare(b.n, 'es')) as r (r.id)}
+          <label class="rc-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <input type="search" placeholder="Buscar por nombre" aria-label="Buscar receta por nombre" bind:value={buscarRec} />
+          </label>
+          {#if conLetras}
+            <nav class="fi-jump rc-abc fd-abc" aria-label="Ir a la letra">
+              {#each Object.keys(primerasRec) as l (l)}<button onclick={() => saltarRec(l)} aria-label={'Recetas con ' + l}>{l}</button>{/each}
+            </nav>
+          {/if}
+          {#each recetasVistas as r (r.id)}
             {@const pl = comoPlato(r)}
-            <button class="pick" onclick={() => poner(pl)}>
+            <button class="pick" id={'fdr-' + r.id} onclick={() => poner(pl)}>
               <span class="fn">{r.n}</span><small>{pl.k != null ? pl.k + ' kcal aprox. · ' : ''}{macroLinea(pl)}</small><span class="plus">+</span>
             </button>
           {:else}
-            <p class="tool-note left">Todavía no hay recetas.</p>
+            <p class="tool-note left">{recetas.length ? 'No hay recetas con «' + buscarRec.trim() + '».' : 'Todavía no hay recetas.'}</p>
           {/each}
           <button class="add" onclick={() => { nav.cerrar(); nav.abrir('recetas'); }}>Abrir recetario</button>
         </div>
@@ -492,6 +545,21 @@
       <button class="ghost" onclick={quitar}>Quitar de mi registro</button>
     </div>
   </Hoja>
+{/if}
+
+{#if moviendo && nav.hojaAbierta('fd-move')}
+  <Hoja titulo={'Mover ' + moviendo.n}>
+    <div class="man">
+      <p class="tool-note left">¿A qué tiempo de comida lo pasas? Se queda en el mismo día.</p>
+      {#each COMIDAS as nombre, mi (nombre)}
+        {#if mi !== moviendo.comida}<button class="ghost" onclick={() => moverA(mi as 0 | 1 | 2 | 3)}>Pasar a {nombre}</button>{/if}
+      {/each}
+    </div>
+  </Hoja>
+{/if}
+
+{#if nav.hojaAbierta('fd-siempre')}
+  <SiempreHoja alGuardar={cargar} />
 {/if}
 
 {#if nav.hojaAbierta('fd-copy')}

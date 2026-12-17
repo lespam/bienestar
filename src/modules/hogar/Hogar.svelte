@@ -13,7 +13,12 @@
   let tareas = $state<TareaHogar[]>([]);
   let dia = $state<DiaHogar>({ fecha: hoy, hoy: [], hechas: [], despues: [] });
   let listo = $state(false);
-  Promise.all([listarTareas(), leerDia(hoy)]).then(([t, d]) => { tareas = t; dia = d; listo = true; });
+  // «¿Qué hago ahora?» abre Hogar ya con una capacidad de partida (energía media, 15 min) para ver una sola tarea al instante. La puedes cambiar.
+  const rapido = !!nav.pantalla?.datos?.rapido;
+  Promise.all([listarTareas(), leerDia(hoy)]).then(async ([t, d]) => {
+    tareas = t; dia = d; listo = true;
+    if (rapido && (!d.energia || !d.tiempo)) await ponerDia({ ...limpio(d), energia: d.energia ?? 'media', tiempo: d.tiempo ?? 15 });
+  });
 
   const limpio = <T,>(x: T): T => $state.snapshot(x) as T;
   async function ponerDia(d: DiaHogar) { dia = d; await guardarDia(limpio(d)); }

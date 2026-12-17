@@ -22,6 +22,10 @@ export interface Prefs {
   /** Ocultar números: true = ocultos. */
   ocultarComida: boolean;
   ocultarEntreno: boolean;
+  /** Lo que se ve en Inicio. Mente, período y la lista de Hogar vienen ocultos; se encienden en Ajustes. */
+  verMente: boolean;
+  verPeriodo: boolean;
+  verHogar: boolean;
   unidad: 'lb' | 'kg';
   /** yt, cl (Claude) y ob están en Inicio; am es la música de entrenar en la sesión. */
   enlaces: { yt: string; am: string; ob: string; cl: string };
@@ -38,6 +42,9 @@ export interface Prefs {
 export const PREFS_INICIALES: Prefs = {
   ocultarComida: true,
   ocultarEntreno: false,
+  verMente: false,
+  verPeriodo: false,
+  verHogar: false,
   unidad: 'lb',
   enlaces: { yt: 'https://www.youtube.com', am: 'https://music.apple.com', ob: '', cl: 'https://claude.ai' },
   recordarRespaldo: true,

@@ -6,7 +6,7 @@
   import { reducirFoto } from '../../core/imagen';
   import { nav } from '../../core/nav.svelte';
   import { alGusto, escalarReceta, factorAncla, pctTxt, etiquetasCalculadas, norm, lineaIng, aplicarCambio, ajustar, alcanzaTxt, fmtQ, cantidadTxt, efectoTxt, notaConflictos, porTxt, porcionDe, r1 } from './calculos';
-  import { guardarReceta, leerPerfiles, quitarReceta, verReceta } from './datos';
+  import { alternarConocida, guardarReceta, leerConocidas, leerPerfiles, quitarReceta, verReceta } from './datos';
   import { eleccion, numerosVisibles, vista } from './estado.svelte';
   import { NOMBRE_LUGAR, COMIDAS_MENU, etiquetaFecha, fechasDeSemana, indexar, itemCada, itemDos, llave, lugarDe, nombreDia, numeroDia, LETRA_DIA, platoTxt, rangoSemana } from './semana';
   import { fechaDe } from './calculos';
@@ -14,13 +14,16 @@
   import type { Fijo, SemanasDe } from './fijos';
   import type { ItemMenu, LugarMenu } from '../../core/db';
   import FormReceta from './FormReceta.svelte';
-  import { AnfitrionIA, cambiosDeIngredientes, cargarGemini, geminiLista, HojaImagen, iaLista, pedirIA, tipsDeReceta } from '../ia';
+  import { AnfitrionIA, cambiosDeIngredientes, cargarGemini, HojaImagen, iaLista, pedirIA, tipsDeReceta } from '../ia';
   import { nombreImagen, sePuedeGenerar } from './imagen';
 
   const id = String(nav.pantalla?.datos?.id ?? '');
   let r = $state<Receta | null>(null);
   let perfiles = $state<Record<'les' | 'jeff', PerfilComida> | null>(null);
   let y = $state(1);
+  let laSe = $state(false);
+  leerConocidas().then((a) => (laSe = a.includes(id)));
+  async function alternarLaSe() { laSe = await alternarConocida(id); avisos.mostrar(laSe ? 'Anoté que ya la sabes. Sale primero en «Con lo que tengo».' : 'Ya no está entre las que sabes'); }
   let tipoNota = $state<'tip' | 'nota'>('tip');
   let textoNota = $state('');
   let archivo: HTMLInputElement | undefined = $state();
@@ -292,6 +295,7 @@
       <h4 id="rc-hf">En tus semanas</h4>
       <p class="seg-help">{semanas.plan || semanas.comido ? 'En tu menú ' + semanas.plan + ' de las últimas 8 semanas. La registraste en ' + semanas.comido + '.' : 'Todavía no aparece en tu menú ni en lo que registras.'}</p>
       <button class="add" aria-pressed={esFijo} onclick={alternarFijo}>{esFijo ? 'Quitar de mis fijos' : 'Agregar a mis fijos'}</button>
+      <button class="add" aria-pressed={laSe} onclick={alternarLaSe}>{laSe ? 'Ya la sé ✓' : 'Ya la sé'}</button>
     </section>
 
     <section class="rc-num" aria-label="Por porción">
@@ -347,7 +351,7 @@
       <h4 id="rc-h5">{imagenNombre}</h4>
       {#if fotoUrl}<button class="link-btn ampliable" aria-label="Ver la imagen en grande" onclick={() => visor.abrir([{ src: fotoUrl, alt: imagenNombre }])}><img class="rc-page" src={fotoUrl} alt={imagenNombre} /></button>{:else}<p class="seg-help">Aún no tiene. Se ve en las tarjetas si activas las fotos.</p>{/if}
       <button class="add" onclick={() => archivo?.click()}>{r.img ? 'Cambiar foto' : '+ Agregar foto'}</button>
-      {#if geminiLista() && sePuedeGenerar(r)}<button class="add" onclick={() => nav.abrirHoja('rc-img')}>{r.img ? 'Generar otra imagen' : 'Generar imagen'}</button>{/if}
+      {#if sePuedeGenerar(r)}<button class="add" onclick={() => nav.abrirHoja('rc-img')}>{r.img ? 'Generar otra imagen' : 'Generar imagen'}</button>{/if}
       <input bind:this={archivo} type="file" accept="image/*" hidden onchange={elegirFoto} aria-label="Elegir la foto del platillo" />
     </section>
 

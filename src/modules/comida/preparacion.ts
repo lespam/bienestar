@@ -2,6 +2,7 @@ import type { ItemMenu, ItemPrep, LugarMenu, Tanda } from '../../core/db';
 import { fechaDe, lc } from './calculos';
 import type { EventoIcs } from '../../core/ics';
 import { NOMBRE_LUGAR, etiquetaFecha, nombreDia } from './semana';
+import { lunesDe } from './patrones';
 
 // El plan de preparación sigue al menú. Lo que se puede cocinar antes va en tandas, el día anterior a esa comida
 // (o hoy si ya no hay tiempo). Las tandas y sus items son tuyos: puedes mover el día, agregar y marcar.
@@ -9,6 +10,10 @@ import { NOMBRE_LUGAR, etiquetaFecha, nombreDia } from './semana';
 const aFecha = (f: string) => new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10));
 export const sumarDias = (f: string, n: number) => fechaDe(n, aFecha(f));
 export const HORA_INICIAL = '20:00';
+/** Desde cuándo cuenta la preparación de «Hoy toca»: el domingo anterior a esta semana (la víspera de su lunes). Lo de antes ya caducó. */
+export const desdeDeLaSemana = (hoy: string) => sumarDias(lunesDe(hoy), -1);
+/** Las tandas que cuentan hoy: de la semana en curso, hasta hoy. Lo viejo no se acumula. */
+export const tandasDeHoy = (tandas: Tanda[], hoy: string) => tandas.filter((t) => t.fecha >= desdeDeLaSemana(hoy) && t.fecha <= hoy);
 export const MIN_POR_PLATO = 20;
 
 /** Los platos del menú que se pueden preparar antes. Takeout, por decidir y colaciones no. */
@@ -46,7 +51,9 @@ export const porDiaYUrgencia = (a: Tanda, b: Tanda) =>
  */
 export function sincronizar(tandas: Tanda[], menu: ItemMenu[], fechas: string[], hoy: string, nuevoId: () => string = idTanda): Tanda[] {
   const afectadas = new Set(fechas);
-  const sal: Tanda[] = tandas.map((t) => ({ ...t, items: t.items.filter((it) => !(it.fm && afectadas.has(it.fm.split(':')[0]) && !it.ok)) }));
+  // Lo que quedó sin hacer en semanas anteriores caduca: se quita, y lo hecho se queda.
+  const desde = desdeDeLaSemana(hoy);
+  const sal: Tanda[] = tandas.map((t) => ({ ...t, items: t.items.filter((it) => !(it.fm && afectadas.has(it.fm.split(':')[0]) && !it.ok) && !(t.fecha < desde && !it.ok)) }));
   const vivas = sal.filter((t) => t.items.length || !t.auto);
   const orden: LugarMenu[] = ['d', 'c', 'n'];
   const lista = menu.filter((m) => afectadas.has(m.fecha) && m.fecha >= hoy).sort((a, b) => (a.fecha === b.fecha ? orden.indexOf(a.lugar) - orden.indexOf(b.lugar) : a.fecha < b.fecha ? -1 : 1));

@@ -4,7 +4,7 @@ import { contenidoDePrueba, vigilarConsola, saltarBienvenida, revisarPantalla } 
 
 test('bienvenida: números, contenido personal e Inicio', async ({ page }) => {
   const errores = vigilarConsola(page);
-  await page.goto('/');
+  await page.goto('/?hora=10&mas=1');
   await expect(page.getByRole('heading', { name: 'Hola, Les. Antes de empezar, dos cosas.' })).toBeVisible();
   await revisarPantalla(page);
   const comida = page.getByRole('switch', { name: 'Comida y cuerpo' });

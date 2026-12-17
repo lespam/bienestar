@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemMenu, Tanda } from '../../src/core/db';
-import { porDiaYUrgencia, ponerEnOrden, aLaHora, cuandoTxt, estTxt, filaDeTanda, horaTxt, platosDe, sincronizar, sumarDias, tandasDeSemana, ultimoDia } from '../../src/modules/comida/preparacion';
+import { porDiaYUrgencia, ponerEnOrden, aLaHora, cuandoTxt, estTxt, filaDeTanda, horaTxt, platosDe, sincronizar, sumarDias, tandasDeHoy, tandasDeSemana, ultimoDia } from '../../src/modules/comida/preparacion';
 
 const HOY = '2026-10-11'; // domingo
 let n = 0;
@@ -148,5 +148,19 @@ describe('repartir un día cargado', () => {
       ['nuevo', '2026-11-24', ['Cena 26', 'Cena 26 b']],
       ['x', '2026-11-25', ['Desayuno 26', 'Comida 26', 'Comida 26 b', 'Lavar la lechuga']]
     ]);
+  });
+});
+
+describe('«Hoy toca» no acumula lo viejo', () => {
+  const T = (fecha: string, items: { t: string; ok: boolean }[]): Tanda => ({ id: 'x' + fecha, fecha, hora: '20:00', items: items.map((i) => ({ ...i, f: '' })) });
+  it('solo cuentan las tandas de la semana en curso, hasta hoy', () => {
+    // 2026-10-11 es domingo: la semana va del lunes 5 (con la víspera, el domingo 4) a hoy
+    const tandas = [T('2026-09-10', [{ t: 'vieja', ok: false }]), T('2026-10-03', [{ t: 'sábado pasado', ok: false }]), T('2026-10-04', [{ t: 'víspera', ok: false }]), T('2026-10-09', [{ t: 'jueves', ok: false }]), T(HOY, [{ t: 'hoy', ok: false }]), T('2026-10-12', [{ t: 'mañana', ok: false }])];
+    expect(tandasDeHoy(tandas, HOY).map((t) => t.fecha)).toEqual(['2026-10-04', '2026-10-09', HOY]);
+  });
+  it('al sincronizar, lo que quedó sin hacer en semanas anteriores se quita y lo hecho se queda', () => {
+    const vieja = T('2026-09-10', [{ t: 'sin hacer', ok: false }, { t: 'ya hecha', ok: true }]);
+    const out = sincronizar([vieja, T('2026-09-12', [{ t: 'otra sin hacer', ok: false }])], [], [], HOY, id);
+    expect(out.flatMap((t) => t.items.map((i) => i.t))).toEqual(['ya hecha']);
   });
 });

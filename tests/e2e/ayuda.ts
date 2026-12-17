@@ -32,12 +32,21 @@ export function vigilarConsola(page: Page): string[] {
   return errores;
 }
 
+/** Mente, período y la lista de Hogar vienen ocultos; las pruebas que las usan las encienden desde Ajustes, como lo haría Les. */
+export async function mostrarTodoEnInicio(page: Page) {
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  for (const n of ['Mente', 'Período', 'Lista de Hogar']) await page.getByRole('switch', { name: n }).click();
+  await page.getByRole('button', { name: /Volver/ }).click();
+  await expect(page.getByRole('heading', { level: 2 })).toContainText('Les');
+}
+
 /** Pasa la bienvenida sin cargar contenido. */
 export async function saltarBienvenida(page: Page) {
-  await page.goto('/');
+  await page.goto('/?hora=10&mas=1');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Lo hago después' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toContainText('Les');
+  await mostrarTodoEnInicio(page);
 }
 
 /** Sin desbordes, toques de al menos 44 px, texto de al menos 12 px y sin fallas graves de accesibilidad. */
@@ -64,7 +73,7 @@ export async function revisarPantalla(page: Page) {
 
 /** Carga el contenido de prueba desde la bienvenida y llega a Inicio. */
 export async function entrarConContenido(page: Page) {
-  await page.goto('/');
+  await page.goto('/?hora=10&mas=1');
   await page.getByRole('button', { name: 'Continuar' }).click();
   const elegir = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Elegir archivo' }).click();
@@ -72,6 +81,7 @@ export async function entrarConContenido(page: Page) {
   await expect(page.getByText('Listo. Ya está en tu teléfono:')).toBeVisible();
   await page.getByRole('button', { name: 'Ir a Inicio' }).click();
   await expect(page.getByRole('heading', { name: 'Rutina A' })).toBeVisible();
+  await mostrarTodoEnInicio(page);
 }
 
 /** Cuerpo ya no está en la barra de abajo: se abre desde Inicio. */

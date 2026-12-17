@@ -242,3 +242,18 @@ export function logros(grupos: Grupo[], hoy: Serie[], antes: (clave: string) => 
 
 export function minutos(ms: number) { return Math.max(1, Math.round(ms / 60000)); }
 export function reloj(seg: number) { const m = Math.floor(seg / 60), s = seg % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+
+// ---------- Ejercicios por tiempo ----------
+const CAMPOS_SEG: CampoReg[] = ['seg', 'segIzq', 'segDer'];
+/** ¿El ejercicio se mide en segundos (plancha, por ejemplo)? Entonces la sesión muestra el cronómetro. */
+export const esPorTiempo = (registro: CampoReg[]) => registro.some((c) => CAMPOS_SEG.includes(c));
+
+/**
+ * Dónde cae el tiempo que marcó el cronómetro: en la primera casilla de segundos que todavía está vacía
+ * (en un ejercicio de un lado y otro, primero Izq y luego Der). Si todas tienen algo, en la primera.
+ * `escritas` dice qué casillas ya tienen un valor escrito o guardado.
+ */
+export function casillaDeTiempo(registro: CampoReg[], escritas: Partial<Record<CampoReg, boolean>>): CampoReg | null {
+  const campos = registro.filter((c) => CAMPOS_SEG.includes(c));
+  return campos.find((c) => !escritas[c]) ?? campos[0] ?? null;
+}

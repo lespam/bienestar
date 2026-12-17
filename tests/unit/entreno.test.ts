@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armarPlan, columnas, diaVacio, esMixta, lugarDe, conSaltados, dondeQuedaste, historialDe, llave, mejorMarca, ordenDeGrupos, pasoActual, pasosDeGrupo, resumenPR, textoSeries } from '../../src/modules/entreno/calculos';
+import { armarPlan, casillaDeTiempo, columnas, esPorTiempo, diaVacio, esMixta, lugarDe, conSaltados, dondeQuedaste, historialDe, llave, mejorMarca, ordenDeGrupos, pasoActual, pasosDeGrupo, resumenPR, textoSeries } from '../../src/modules/entreno/calculos';
 import type { Ejercicio, Grupo } from '../../src/modules/entreno/programa';
 import type { Serie, Sesion } from '../../src/core/db';
 
@@ -199,5 +199,21 @@ describe('ejercicios saltados', () => {
     const h = conSaltados([llave('b', 0)], grupos, ['a']);
     expect([...h].sort()).toEqual([llave('a', 0), llave('a', 1), llave('a', 2), llave('b', 0)].sort());
     expect(pasoActual(grupos, h)).toMatchObject({ g: 1 });
+  });
+});
+
+describe('ejercicios por tiempo', () => {
+  it('se reconocen por sus casillas de segundos', () => {
+    expect(esPorTiempo(['seg'])).toBe(true);
+    expect(esPorTiempo(['segIzq', 'segDer'])).toBe(true);
+    expect(esPorTiempo(['peso', 'reps'])).toBe(false);
+    expect(esPorTiempo(['pasosIzq', 'pasosDer'])).toBe(false);
+  });
+  it('el tiempo cae en la primera casilla de segundos vacía', () => {
+    expect(casillaDeTiempo(['seg'], {})).toBe('seg');
+    expect(casillaDeTiempo(['peso', 'segIzq', 'segDer'], {})).toBe('segIzq');
+    expect(casillaDeTiempo(['peso', 'segIzq', 'segDer'], { segIzq: true })).toBe('segDer');
+    expect(casillaDeTiempo(['segIzq', 'segDer'], { segIzq: true, segDer: true })).toBe('segIzq');
+    expect(casillaDeTiempo(['peso', 'reps'], {})).toBeNull();
   });
 });

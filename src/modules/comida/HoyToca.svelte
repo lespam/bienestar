@@ -5,7 +5,7 @@
   import { nav } from '../../core/nav.svelte';
   import { fechaDe } from './calculos';
   import { guardarPrep, leerPrep } from './datos';
-  import { idTanda, porDiaYUrgencia, sumarDias } from './preparacion';
+  import { idTanda, porDiaYUrgencia, sumarDias, tandasDeHoy } from './preparacion';
 
   // «Hoy toca»: una sola cosa a la vez, con su tiempo. Lo pospuesto pasa a mañana sin marca de falla; lo hecho solo suma.
   const hoy = fechaDe(0);
@@ -15,7 +15,7 @@
 
   const guardar = () => guardarPrep($state.snapshot(todas));
   const pendientes = $derived(
-    [...todas].filter((t) => t.fecha <= hoy).sort(porDiaYUrgencia).flatMap((t) => t.items.filter((i) => !i.ok).map((i) => ({ t, i })))
+    tandasDeHoy(todas, hoy).sort(porDiaYUrgencia).flatMap((t) => t.items.filter((i) => !i.ok).map((i) => ({ t, i })))
   );
   const hechasHoy = $derived(todas.filter((t) => t.fecha === hoy).reduce((a, t) => a + t.items.filter((i) => i.ok).length, 0));
   const ahora = $derived(pendientes[0]);

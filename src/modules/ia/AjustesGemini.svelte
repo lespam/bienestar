@@ -22,7 +22,7 @@
 
 <section class="tp-sec"><h4>Imágenes con Gemini</h4>
   <div class="group aj-g" id="aj-gem">
-    <Interruptor id="aj-gem-on" encendido={gem.on} titulo="Generar imágenes con Gemini" detalle="Apagado de inicio. Solo funciona con tu propia clave de Google." onchange={usar} />
+    <Interruptor id="aj-gem-on" encendido={gem.on} titulo="Generar imágenes con Gemini" detalle="Se usa en cada receta, en «Imagen» o «Ilustración», con el botón «Generar imagen». Apagado de inicio. Solo funciona con tu propia clave de Google." onchange={usar} />
     {#if gem.on}
       {#if gem.tieneClave}
         <div class="aj-row"><span><b>Clave guardada</b><small>····{gem.fin}</small></span><button class="pf-ed" onclick={quitar}>Quitar<span class="sr-only"> la clave de Gemini</span></button></div>

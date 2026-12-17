@@ -29,6 +29,15 @@ describe('contenido personal', () => {
     expect(await db.contenido.count()).toBe(0);
   });
 
+  it('el feed «Para ti» se suma: un paquete nuevo agrega tarjetas y cambia las del mismo id', async () => {
+    const t = (id: string, titulo: string) => ({ id, tipo: 'gre', titulo, pregunta: '¿?', respuesta: 'Sí' });
+    const r1 = await cargarContenido(archivo({ feed: { tarjetas: [t('a', 'Uno'), t('b', 'Dos')] } }));
+    expect(r1).toEqual({ ok: true, resumen: ['2 tarjetas para tu feed «Para ti»'] });
+    await cargarContenido(archivo({ feed: [t('b', 'Dos nuevo'), t('c', 'Tres')] }));
+    const f = await parte<{ tarjetas: { id: string; titulo: string }[] }>('feed');
+    expect(f!.tarjetas.map((x) => x.id + ':' + x.titulo)).toEqual(['a:Uno', 'b:Dos nuevo', 'c:Tres']);
+  });
+
   it('resumen sin partes', () => { expect(resumen({})).toEqual([]); });
 
   // El archivo real vive solo en los archivos privados del proyecto, nunca en el repositorio.

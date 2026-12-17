@@ -203,7 +203,12 @@ test('Gemini: empieza apagado, pide tu clave de Google y no sale en el respaldo'
   const errores = vigilarConsola(page);
   await entrarConContenido(page);
   await abrirReceta(page, /Tinga de pollo/);
-  await expect(page.getByRole('button', { name: 'Generar imagen' })).toHaveCount(0);
+  // El botón se ve aunque Gemini esté apagado: la hoja explica qué falta y lleva a Ajustes
+  await page.getByRole('button', { name: 'Generar imagen' }).click();
+  const apagada = page.getByRole('dialog', { name: 'Generar imagen' });
+  await expect(apagada.locator('p', { hasText: 'Gemini está apagado' })).toBeVisible();
+  await expect(apagada.getByRole('button', { name: 'Ir a Ajustes' })).toBeVisible();
+  await apagada.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
   await page.getByRole('button', { name: 'Volver' }).click();
   await page.getByRole('button', { name: 'Volver' }).click();
   await page.getByRole('button', { name: 'Inicio', exact: true }).click();
