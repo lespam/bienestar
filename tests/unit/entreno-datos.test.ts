@@ -166,3 +166,11 @@ describe('«¿Dejamos A2 para otra vez?»', () => {
     expect(await otraVezDe(a.id!)).toBeNull();
   });
 });
+
+describe('Pasar mi semana al calendario: ajustes', () => {
+  it('por omisión, 8:00 a.m., 45 minutos y ninguna semana pasada; lo que cambias se guarda', async () => {
+    expect((await leerAjustes()).calendario).toEqual({ hora: '08:00', minutos: 45, ultima: null });
+    await guardarAjuste('calendario', { hora: '10:30', minutos: 60, ultima: { lunes: '2026-12-14', fecha: '2026-12-16' } });
+    expect((await leerAjustes()).calendario).toEqual({ hora: '10:30', minutos: 60, ultima: { lunes: '2026-12-14', fecha: '2026-12-16' } });
+  });
+});

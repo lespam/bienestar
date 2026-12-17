@@ -66,3 +66,20 @@ export function copiarAreas(origen: SemanaAlma, destino: SemanaAlma, areas: Area
   for (const a of areas) { const t = origen.areas[a.id!] ?? ''; if (t.trim()) { nuevas[a.id!] = t; n++; } }
   return n ? { ...destino, areas: nuevas } : null;
 }
+
+/**
+ * Una línea con la intención de esa semana, tomada de lo que escribiste en las áreas.
+ * Primero el área de movimiento o salud; si está vacía, la primera área con texto. Vacío si no hay nada escrito.
+ */
+export function intencionDeSemana(s: SemanaAlma, areas: AreaAlma[], max = 140): string {
+  const movimiento = (a: AreaAlma) => /movimiento|salud/i.test(a.nombre + ' ' + a.corto);
+  const orden = [...areas.filter(movimiento), ...areas.filter((a) => !movimiento(a))];
+  for (const a of orden) {
+    const t = (s.areas[a.id!] ?? '').replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    if (t.length <= max) return t;
+    const corte = t.slice(0, max - 1), espacio = corte.lastIndexOf(' ');
+    return (espacio > max * 0.6 ? corte.slice(0, espacio) : corte).replace(/[\s.,;:]+$/, '') + '…';
+  }
+  return '';
+}
