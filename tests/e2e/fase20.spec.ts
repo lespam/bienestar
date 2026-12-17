@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { entrarConContenido, revisarPantalla, vigilarConsola } from './ayuda';
 
 // Pendientes 35 a 47 del backlog: cronómetro en ejercicios por tiempo, mover un alimento, período al calendario,

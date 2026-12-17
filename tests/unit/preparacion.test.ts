@@ -152,7 +152,7 @@ describe('repartir un día cargado', () => {
 });
 
 describe('«Hoy toca» no acumula lo viejo', () => {
-  const T = (fecha: string, items: { t: string; ok: boolean }[]): Tanda => ({ id: 'x' + fecha, fecha, hora: '20:00', items: items.map((i) => ({ ...i })) });
+  const T = (fecha: string, items: { t: string; ok: boolean }[]): Tanda => ({ id: 'x' + fecha, fecha, hora: '20:00', items: items.map((i) => ({ ...i, f: '' })) });
   it('solo cuentan las tandas de la semana en curso, hasta hoy', () => {
     // 2026-10-11 es domingo: la semana va del lunes 5 (con la víspera, el domingo 4) a hoy
     const tandas = [T('2026-09-10', [{ t: 'vieja', ok: false }]), T('2026-10-03', [{ t: 'sábado pasado', ok: false }]), T('2026-10-04', [{ t: 'víspera', ok: false }]), T('2026-10-09', [{ t: 'jueves', ok: false }]), T(HOY, [{ t: 'hoy', ok: false }]), T('2026-10-12', [{ t: 'mañana', ok: false }])];
