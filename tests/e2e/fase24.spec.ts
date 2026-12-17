@@ -12,6 +12,10 @@ test('Antojo: frase, lista propia, salida fácil y sin palabras de falta', async
   await page.getByLabel('Algo que me ayuda').fill('Tomar un vaso de agua');
   await page.getByRole('button', { name: 'Agregar' }).click();
   await expect(page.getByText('Tomar un vaso de agua')).toBeVisible();
+  await page.getByRole('button', { name: '5 minutos' }).click();
+  await expect(page.getByRole('timer')).toContainText(/^[0-4]:\d\d$/);
+  await page.getByRole('button', { name: 'Parar' }).click();
+  await expect(page.getByRole('button', { name: '10 minutos' })).toBeVisible();
   await revisarPantalla(page);
   const texto = await page.locator('.screen').innerText();
   expect(texto).not.toMatch(/falt|culpa|fallaste|kcal|caloría|peso/i);
