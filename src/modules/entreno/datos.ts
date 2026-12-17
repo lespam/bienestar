@@ -14,8 +14,10 @@ export interface Cuando { dias: boolean[]; cardio?: boolean[]; hora: string; lug
 export interface RutinaElegida { letra: Letra; fecha: string }
 /** Lo que elegiste hacer hoy en «Hacer hoy»: cardio (si) o rutina en un día de cardio (no). Solo vale ese día. */
 export interface CardioHoy { fecha: string; si: boolean }
-export interface AjustesEntreno { modo: Modo; primero: 'gym' | 'casa'; cuando: Cuando; elegida: RutinaElegida | null; cardioHoy: CardioHoy | null }
-const INICIALES: AjustesEntreno = { modo: 'mixto', primero: 'gym', elegida: null, cardioHoy: null, cuando: { dias: DIAS_INICIALES, hora: '19:00', lugar: 'en la sala' } };
+/** «Pasar mi semana al calendario»: hora y duración de cada evento (editables) y la última semana que pasaste. */
+export interface CalendarioAj { hora: string; minutos: number; ultima: { lunes: string; fecha: string } | null }
+export interface AjustesEntreno { modo: Modo; primero: 'gym' | 'casa'; cuando: Cuando; elegida: RutinaElegida | null; cardioHoy: CardioHoy | null; calendario: CalendarioAj }
+const INICIALES: AjustesEntreno = { modo: 'mixto', primero: 'gym', elegida: null, cardioHoy: null, calendario: { hora: '08:00', minutos: 45, ultima: null }, cuando: { dias: DIAS_INICIALES, hora: '19:00', lugar: 'en la sala' } };
 
 export async function leerAjustes(): Promise<AjustesEntreno> {
   const filas = await db.entreno.toArray();

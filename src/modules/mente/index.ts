@@ -1,6 +1,6 @@
 // Puerta pública de Mente y Alma.
-import { diaDePlan, esFinDeSemana, lunesDeSemana } from './semanas';
-import { listarMetas, planDeHoy } from './datos';
+import { diaDePlan, esFinDeSemana, intencionDeSemana, lunesDeSemana } from './semanas';
+import { leerAreas, leerSemana, listarMetas, planDeHoy } from './datos';
 import type { Meta } from '../../core/db';
 
 export { mensajeDelDia, fraseAlAzar, imagenAlAzar, sembrar } from './mensaje';
@@ -15,3 +15,11 @@ export async function resumenDePlan(hoy = new Date()): Promise<{ dia: number; te
 }
 /** Las metas de tu tablero (Inicio muestra las primeras tres). */
 export const metasDelTablero = (): Promise<Meta[]> => listarMetas();
+
+/** La intención de la semana de ese lunes (AAAA-MM-DD) en una línea, o vacío si no escribiste nada. */
+export async function intencionDeLaSemana(lunes: string): Promise<string> {
+  const [semana, areas] = await Promise.all([leerSemana(lunes), leerAreas()]);
+  return intencionDeSemana(semana, areas);
+}
+/** El lunes de la semana de `hoy` (k = 0), de la que sigue (1), etc. */
+export const lunesDeLaSemana = (k: number, hoy = new Date()) => lunesDeSemana(k, hoy);

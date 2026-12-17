@@ -1543,3 +1543,13 @@ textarea { font: inherit; color: var(--fg); }
 .nv-cr-n { justify-self: start; text-align: left; }
 .nv-cr-b { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pt-svg { width: 100%; height: auto; border-radius: 14px; background: #fff; display: block; }
+
+/* Pasar mi semana al calendario (Rutina) */
+.cal-semana { display: grid; gap: 4px; }
+.cal-semana .ghost { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.cal-semana .ghost svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cal-linea { margin: 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.45; }
+.cal-linea .link-btn { display: inline; padding: 10px 0 10px 6px; }
+.seg.dos { grid-template-columns: repeat(2, 1fr); }
+.cal-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.cal-lista b { color: var(--muted); font-weight: 700; margin-right: 4px; }

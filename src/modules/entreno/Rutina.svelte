@@ -19,6 +19,7 @@
   import SustitutoHoja from './SustitutoHoja.svelte';
   import VistaPrevia from './VistaPrevia.svelte';
   import TiraSesion from './TiraSesion.svelte';
+  import CalendarioSemana from './CalendarioSemana.svelte';
   import { MOVIMIENTO } from './musculos';
 
   const hoy = new Date();
@@ -254,6 +255,7 @@
       {#if iaLista('resumen')}<button class="link-btn" onclick={resumirSemana}>Resumen de la semana con IA</button>{/if}
       <!-- Un cero al empezar se lee como deuda: hasta la primera sesión, un mensaje de inicio. -->
       <span class="week-note">{c.llevas ? 'Llevas ' + c.llevas + (c.llevas === 1 ? ' sesión' : ' sesiones') + ' desde que empezaste.' : 'Esta semana empieza tu programa.'}</span>
+      <CalendarioSemana {c} {hoy} />
     </section>
     <section class="today">
       {#if c.cardioHoy}
