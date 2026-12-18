@@ -1,7 +1,13 @@
-// Microsoft Clarity (analítica). Solo en producción y solo con internet.
+// Microsoft Clarity (analítica). Solo en el sitio publicado, solo con personas y solo con internet.
 // Offline no hace nada y no genera errores; si vuelve la conexión, carga una vez.
 // El contenido de la app se enmascara con data-clarity-mask="true" en #app (index.html).
 const ID = 'zv6mam2km0';
+export const SITIO = 'bienestar.lesliedickinson.dev';
+
+/** Solo cuenta visitas reales: el sitio publicado y un navegador que no maneja un programa (pruebas, robots). */
+export function debeCargar(host: string, automatizado: boolean): boolean {
+  return host === SITIO && !automatizado;
+}
 let cargado = false;
 
 function cargar() {
@@ -21,6 +27,8 @@ function cargar() {
 
 export function iniciarClarity() {
   if (!import.meta.env.PROD) return;
+  // Las pruebas de pantallas usan la versión de producción en localhost: sin esto, cada prueba contaba como una visita.
+  if (!debeCargar(location.hostname, navigator.webdriver === true)) return;
   if (navigator.onLine) cargar();
   else window.addEventListener('online', cargar, { once: true });
 }
